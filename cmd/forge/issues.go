@@ -5,8 +5,9 @@ import (
 )
 
 var issuesCmd = &cobra.Command{
-	Use:   "issues",
-	Short: "Manage issues",
+	Use:     "issue",
+	Aliases: []string{"issues", "i"},
+	Short:   "Manage issues",
 }
 
 func init() {

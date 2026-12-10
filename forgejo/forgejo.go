@@ -49,24 +49,45 @@ type Repository struct {
 }
 
 type Issue struct {
-	Number    int        `json:"number"`
-	Title     string     `json:"title"`
-	State     string     `json:"state"`
-	Body      string     `json:"body"`
-	HTMLURL   string     `json:"html_url"`
-	Labels    []Label    `json:"labels"`
-	Milestone *Milestone `json:"milestone"`
-	Assignees []User     `json:"assignees"`
+	ID          int64       `json:"id"`
+	Number      int         `json:"number"`
+	Title       string      `json:"title"`
+	State       string      `json:"state"`
+	Body        string      `json:"body"`
+	User        User        `json:"user"`
+	HTMLURL     string      `json:"html_url"`
+	URL         string      `json:"url"`
+	Labels      []Label     `json:"labels"`
+	Milestone   *Milestone  `json:"milestone"`
+	Assignees   []User      `json:"assignees"`
+	Comments    int         `json:"comments"`
+	IsLocked    bool        `json:"is_locked"`
+	DueDate     string      `json:"due_date"`
+	PullRequest *struct{}   `json:"pull_request,omitempty"`
+	Repository  *Repository `json:"repository,omitempty"`
+	Created     string      `json:"created_at"`
+	Updated     string      `json:"updated_at"`
+	Closed      string      `json:"closed_at"`
 }
 
 type Label struct {
-	Id   int    `json:"id"`
-	Name string `json:"name"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Color       string `json:"color"`
+	Description string `json:"description"`
 }
 
 type Milestone struct {
-	Id    int    `json:"id"`
-	Title string `json:"title"`
+	ID           int64  `json:"id"`
+	Title        string `json:"title"`
+	Description  string `json:"description"`
+	State        string `json:"state"`
+	DueDate      string `json:"due_date"`
+	OpenIssues   int    `json:"open_issues"`
+	ClosedIssues int    `json:"closed_issues"`
+	Created      string `json:"created_at"`
+	Updated      string `json:"updated_at"`
+	Closed       string `json:"closed_at"`
 }
 
 type CreateIssueRequest struct {
@@ -75,6 +96,7 @@ type CreateIssueRequest struct {
 	Assignees []string `json:"assignees,omitempty"`
 	Milestone int      `json:"milestone,omitempty"`
 	Labels    []int64  `json:"labels,omitempty"`
+	DueDate   string   `json:"due_date,omitempty"`
 }
 
 type Client struct {
@@ -106,6 +128,20 @@ func (c *Client) newRequest(method, path string, body io.Reader) (*http.Request,
 	return req, nil
 }
 
+// APIError is returned when the Forgejo API responds with an HTTP error.
+type APIError struct {
+	Status  int
+	Message string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("API error (%d): %s", e.Status, e.Message)
+}
+
+func (e *APIError) StatusCode() int {
+	return e.Status
+}
+
 func (c *Client) do(req *http.Request, v any) error {
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -116,7 +152,7 @@ func (c *Client) do(req *http.Request, v any) error {
 	if resp.StatusCode >= 400 {
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		msg := strings.TrimSpace(string(bodyBytes))
-		return fmt.Errorf("API error (%d): %s", resp.StatusCode, msg)
+		return &APIError{Status: resp.StatusCode, Message: msg}
 	}
 
 	if v != nil {
@@ -130,6 +166,12 @@ type ListIssuesOptions struct {
 	Labels    []int64
 	Assignee  string
 	Milestone int
+	Type      string
+	Query     string
+	Sort      string
+	Direction string
+	Since     string
+	Before    string
 	Limit     int
 	Page      int
 }
@@ -179,6 +221,24 @@ func (c *Client) ListIssues(owner, repo string, opts ListIssuesOptions) ([]Issue
 	}
 	if opts.Milestone > 0 {
 		params.Set("milestone", strconv.Itoa(opts.Milestone))
+	}
+	if opts.Type != "" {
+		params.Set("type", opts.Type)
+	}
+	if opts.Query != "" {
+		params.Set("q", opts.Query)
+	}
+	if opts.Sort != "" {
+		params.Set("sort", opts.Sort)
+	}
+	if opts.Direction != "" {
+		params.Set("direction", opts.Direction)
+	}
+	if opts.Since != "" {
+		params.Set("since", opts.Since)
+	}
+	if opts.Before != "" {
+		params.Set("before", opts.Before)
 	}
 	if opts.Limit > 0 {
 		params.Set("limit", strconv.Itoa(opts.Limit))
@@ -236,8 +296,12 @@ func (c *Client) GetIssue(owner, repo string, number int) (*Issue, error) {
 }
 
 type EditIssueRequest struct {
-	State string `json:"state,omitempty"`
-	Body  string `json:"body,omitempty"`
+	Title     *string   `json:"title,omitempty"`
+	Body      *string   `json:"body,omitempty"`
+	State     *string   `json:"state,omitempty"`
+	Assignees *[]string `json:"assignees,omitempty"`
+	Milestone *int64    `json:"milestone,omitempty"`
+	DueDate   *string   `json:"due_date,omitempty"`
 }
 
 func (c *Client) EditIssue(owner, repo string, number int, req EditIssueRequest) (*Issue, error) {
@@ -296,7 +360,7 @@ func (c *Client) ResolveLabels(owner, repo string, names []string) ([]int64, err
 
 	nameToID := make(map[string]int64, len(labels))
 	for _, l := range labels {
-		nameToID[l.Name] = int64(l.Id)
+		nameToID[l.Name] = l.ID
 	}
 
 	var ids []int64
@@ -322,7 +386,7 @@ func (c *Client) ResolveMilestone(owner, repo, name string) (int, error) {
 
 	for _, m := range milestones {
 		if m.Title == name {
-			return m.Id, nil
+			return int(m.ID), nil
 		}
 	}
 	return 0, fmt.Errorf("milestone not found: %q", name)
@@ -558,7 +622,7 @@ type PushMirror struct {
 
 type CreatePushMirrorRequest struct {
 	RemoteAddress  string `json:"remote_address"`
-	RemoteUsername  string `json:"remote_username"`
+	RemoteUsername string `json:"remote_username"`
 	RemotePassword string `json:"remote_password"`
 	SyncOnCommit   bool   `json:"sync_on_commit"`
 	Interval       string `json:"interval,omitempty"`

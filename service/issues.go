@@ -8,17 +8,23 @@ import (
 )
 
 type ListIssuesInput struct {
-	Server         string
-	Token          string
-	Owner          string
-	Repo           string
-	State          string
-	Labels         []string
-	ExcludeLabels  []string
-	Assignee       string
-	Milestone      string
-	Limit          int
-	Page           int
+	Server        string
+	Token         string
+	Owner         string
+	Repo          string
+	State         string
+	Labels        []string
+	ExcludeLabels []string
+	Assignee      string
+	Milestone     string
+	Type          string
+	Query         string
+	Sort          string
+	Direction     string
+	Since         string
+	Before        string
+	Limit         int
+	Page          int
 }
 
 type ListIssuesResult struct {
@@ -42,11 +48,22 @@ func ListIssues(input ListIssuesInput) (*ListIssuesResult, error) {
 		return nil, fmt.Errorf("resolving milestone: %w", err)
 	}
 
+	issueType := input.Type
+	if issueType == "" {
+		issueType = "issues"
+	}
+
 	opts := forgejo.ListIssuesOptions{
 		State:     input.State,
 		Labels:    labelIDs,
 		Assignee:  input.Assignee,
 		Milestone: milestoneID,
+		Type:      issueType,
+		Query:     input.Query,
+		Sort:      input.Sort,
+		Direction: input.Direction,
+		Since:     input.Since,
+		Before:    input.Before,
 		Limit:     input.Limit,
 		Page:      input.Page,
 	}
@@ -82,15 +99,17 @@ func ListIssues(input ListIssuesInput) (*ListIssuesResult, error) {
 }
 
 type CreateIssueInput struct {
-	Server     string
-	Token      string
-	Owner      string
-	Repo       string
-	Title      string
-	Body       string
-	Labels     []string
-	Milestone  string
-	Assignees  []string
+	Server    string
+	Token     string
+	Owner     string
+	Repo      string
+	Title     string
+	Body      string
+	Labels    []string
+	Milestone string
+	Assignees []string
+	DueDate   string
+	Sign      bool
 }
 
 func CreateIssue(input CreateIssueInput) (*forgejo.Issue, error) {
@@ -107,10 +126,12 @@ func CreateIssue(input CreateIssueInput) (*forgejo.Issue, error) {
 	}
 
 	body := input.Body
-	if body != "" {
-		body += "\n\n---\n"
+	if input.Sign {
+		if body != "" {
+			body += "\n\n---\n"
+		}
+		body += "_Created by forge_"
 	}
-	body += "_Created by forge_"
 
 	req := forgejo.CreateIssueRequest{
 		Title:     input.Title,
@@ -118,6 +139,7 @@ func CreateIssue(input CreateIssueInput) (*forgejo.Issue, error) {
 		Assignees: input.Assignees,
 		Milestone: milestoneID,
 		Labels:    labelIDs,
+		DueDate:   input.DueDate,
 	}
 
 	return client.CreateIssue(input.Owner, input.Repo, req)
@@ -142,19 +164,215 @@ type EditIssueInput struct {
 	Owner  string
 	Repo   string
 	Number int
-	State  string
-	Body   string
+
+	Title *string
+	Body  *string
+	State *string
+
+	AddLabels    []string
+	RemoveLabels []string
+	SetLabels    []string
+
+	Milestone      *string
+	ClearMilestone bool
+
+	AddAssignees    []string
+	RemoveAssignees []string
+
+	DueDate      *string
+	ClearDueDate bool
 }
 
 func EditIssue(input EditIssueInput) (*forgejo.Issue, error) {
 	client := forgejo.NewClient(input.Server, input.Token)
 
 	req := forgejo.EditIssueRequest{
-		State: input.State,
+		Title: input.Title,
 		Body:  input.Body,
+		State: input.State,
 	}
 
-	return client.EditIssue(input.Owner, input.Repo, input.Number, req)
+	if input.Milestone != nil {
+		id, err := client.ResolveMilestone(input.Owner, input.Repo, *input.Milestone)
+		if err != nil {
+			return nil, fmt.Errorf("resolving milestone: %w", err)
+		}
+		milestone := int64(id)
+		req.Milestone = &milestone
+	} else if input.ClearMilestone {
+		var milestone int64
+		req.Milestone = &milestone
+	}
+
+	if input.DueDate != nil {
+		req.DueDate = input.DueDate
+	} else if input.ClearDueDate {
+		empty := ""
+		req.DueDate = &empty
+	}
+
+	needsCurrent := len(input.AddAssignees) > 0 || len(input.RemoveAssignees) > 0
+	var current *forgejo.Issue
+	var err error
+
+	if needsCurrent {
+		current, err = client.GetIssue(input.Owner, input.Repo, input.Number)
+		if err != nil {
+			return nil, fmt.Errorf("fetching issue: %w", err)
+		}
+
+		assignees := mergeAssignees(current.Assignees, input.AddAssignees, input.RemoveAssignees)
+		req.Assignees = &assignees
+	}
+
+	hasPatch := req.Title != nil || req.Body != nil || req.State != nil ||
+		req.Milestone != nil || req.DueDate != nil || req.Assignees != nil
+
+	labelChanged := input.SetLabels != nil || len(input.AddLabels) > 0 || len(input.RemoveLabels) > 0
+
+	var issue *forgejo.Issue
+	switch {
+	case hasPatch:
+		issue, err = client.EditIssue(input.Owner, input.Repo, input.Number, req)
+		if err != nil {
+			return nil, fmt.Errorf("editing issue: %w", err)
+		}
+	case current != nil:
+		issue = current
+	case labelChanged:
+		issue, err = client.GetIssue(input.Owner, input.Repo, input.Number)
+		if err != nil {
+			return nil, fmt.Errorf("fetching issue: %w", err)
+		}
+	default:
+		issue, err = client.GetIssue(input.Owner, input.Repo, input.Number)
+		if err != nil {
+			return nil, fmt.Errorf("fetching issue: %w", err)
+		}
+	}
+
+	if input.SetLabels != nil {
+		labelIDs, err := client.ResolveLabels(input.Owner, input.Repo, input.SetLabels)
+		if err != nil {
+			return nil, fmt.Errorf("resolving labels: %w", err)
+		}
+		if _, err := client.ReplaceIssueLabels(input.Owner, input.Repo, input.Number, labelIDs); err != nil {
+			return nil, fmt.Errorf("setting labels: %w", err)
+		}
+	} else if len(input.AddLabels) > 0 || len(input.RemoveLabels) > 0 {
+		existing := make(map[int64]bool, len(issue.Labels))
+		for _, label := range issue.Labels {
+			existing[label.ID] = true
+		}
+
+		if len(input.AddLabels) > 0 {
+			labelIDs, err := client.ResolveLabels(input.Owner, input.Repo, input.AddLabels)
+			if err != nil {
+				return nil, fmt.Errorf("resolving labels: %w", err)
+			}
+
+			var addIDs []int64
+			for _, id := range labelIDs {
+				if !existing[id] {
+					addIDs = append(addIDs, id)
+				}
+			}
+			if len(addIDs) > 0 {
+				if _, err := client.AddIssueLabels(input.Owner, input.Repo, input.Number, addIDs); err != nil {
+					return nil, fmt.Errorf("adding labels: %w", err)
+				}
+			}
+		}
+
+		if len(input.RemoveLabels) > 0 {
+			labelIDs, err := client.ResolveLabels(input.Owner, input.Repo, input.RemoveLabels)
+			if err != nil {
+				return nil, fmt.Errorf("resolving labels: %w", err)
+			}
+			for _, id := range labelIDs {
+				if !existing[id] {
+					continue
+				}
+				if err := client.RemoveIssueLabel(input.Owner, input.Repo, input.Number, id); err != nil {
+					return nil, fmt.Errorf("removing label: %w", err)
+				}
+			}
+		}
+	}
+
+	if labelChanged {
+		issue, err = client.GetIssue(input.Owner, input.Repo, input.Number)
+		if err != nil {
+			return nil, fmt.Errorf("fetching issue: %w", err)
+		}
+	}
+
+	return issue, nil
+}
+
+func mergeAssignees(current []forgejo.User, add, remove []string) []string {
+	seen := make(map[string]bool, len(current)+len(add))
+	order := make([]string, 0, len(current)+len(add))
+
+	for _, user := range current {
+		if user.Login == "" || seen[user.Login] {
+			continue
+		}
+		seen[user.Login] = true
+		order = append(order, user.Login)
+	}
+
+	for _, user := range add {
+		if user == "" || seen[user] {
+			continue
+		}
+		seen[user] = true
+		order = append(order, user)
+	}
+
+	for _, user := range remove {
+		delete(seen, user)
+	}
+
+	assignees := make([]string, 0, len(order))
+	for _, user := range order {
+		if seen[user] {
+			assignees = append(assignees, user)
+		}
+	}
+
+	return assignees
+}
+
+type GetIssueCommentsInput struct {
+	Server string
+	Token  string
+	Owner  string
+	Repo   string
+	Number int
+	Page   int
+	Limit  int
+}
+
+func GetIssueComments(input GetIssueCommentsInput) ([]forgejo.Comment, error) {
+	client := forgejo.NewClient(input.Server, input.Token)
+	return client.ListIssueComments(input.Owner, input.Repo, input.Number, input.Page, input.Limit)
+}
+
+type CreateIssueCommentInput struct {
+	Server string
+	Token  string
+	Owner  string
+	Repo   string
+	Number int
+	Body   string
+}
+
+func CreateIssueComment(input CreateIssueCommentInput) (*forgejo.Comment, error) {
+	client := forgejo.NewClient(input.Server, input.Token)
+	return client.CreateIssueComment(input.Owner, input.Repo, input.Number, forgejo.CreateCommentRequest{
+		Body: input.Body,
+	})
 }
 
 type FixIssuesInput struct {
@@ -176,6 +394,7 @@ func FixIssues(input FixIssuesInput) (*FixIssuesResult, error) {
 	for {
 		opts := forgejo.ListIssuesOptions{
 			State: "all",
+			Type:  "issues",
 			Limit: 100,
 			Page:  page,
 		}
@@ -196,7 +415,7 @@ func FixIssues(input FixIssuesInput) (*FixIssuesResult, error) {
 
 			newBody := strings.ReplaceAll(issue.Body, "\\n", "\n")
 
-			req := forgejo.EditIssueRequest{Body: newBody}
+			req := forgejo.EditIssueRequest{Body: &newBody}
 			_, err := client.EditIssue(input.Owner, input.Repo, issue.Number, req)
 			if err != nil {
 				continue

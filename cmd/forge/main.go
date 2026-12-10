@@ -3,16 +3,17 @@ package main
 import (
 	"os"
 
-	"github.com/kr/pretty"
 	"github.com/nanoteck137/forge"
 	"github.com/nanoteck137/forge/config"
 	"github.com/nanoteck137/forge/credentials"
+	"github.com/nanoteck137/forge/output"
 	"github.com/spf13/cobra"
 )
 
 var (
 	serverFlag      string
 	ownerFlag       string
+	repoFlag        string
 	tokenFlag       string
 	githubTokenFlag string
 	jsonFlag        bool
@@ -40,6 +41,8 @@ var rootCmd = &cobra.Command{
 	CompletionOptions: cobra.CompletionOptions{
 		DisableDefaultCmd: true,
 	},
+	SilenceErrors: true,
+	SilenceUsage:  true,
 }
 
 func init() {
@@ -48,6 +51,7 @@ func init() {
 	rootCmd.PersistentFlags().StringVar(&configFlag, "config", "", "Config file path")
 	rootCmd.PersistentFlags().StringVar(&serverFlag, "server", "", "Forgejo server URL")
 	rootCmd.PersistentFlags().StringVar(&ownerFlag, "owner", "", "Repository owner")
+	rootCmd.PersistentFlags().StringVarP(&repoFlag, "repo", "r", "", "Repository ([owner/]repo)")
 	rootCmd.PersistentFlags().StringVar(&tokenFlag, "token", "", "Forgejo authentication token")
 	rootCmd.PersistentFlags().StringVar(&githubTokenFlag, "github-token", "", "GitHub authentication token")
 	rootCmd.PersistentFlags().BoolVar(&jsonFlag, "json", false, "Output in JSON format")
@@ -55,10 +59,9 @@ func init() {
 }
 
 func main() {
-	err := rootCmd.Execute()
-	if err != nil {
-		pretty.Println(err)
-		os.Exit(1)
+	if err := rootCmd.Execute(); err != nil {
+		output.WriteError(os.Stderr, err, jsonFlag)
+		os.Exit(output.ExitCode(err))
 	}
 }
 
@@ -96,8 +99,12 @@ func resolveConfig(cmd *cobra.Command) ResolvedConfig {
 	}
 
 	owner := ownerFlag
-	if !cmd.Flags().Changed("owner") && gitInfo.Owner != "" {
-		owner = gitInfo.Owner
+	if !cmd.Flags().Changed("owner") {
+		if envOwner := os.Getenv("FORGE_OWNER"); envOwner != "" {
+			owner = envOwner
+		} else if gitInfo.Owner != "" {
+			owner = gitInfo.Owner
+		}
 	}
 
 	token := creds.Token
@@ -116,11 +123,25 @@ func resolveConfig(cmd *cobra.Command) ResolvedConfig {
 		githubToken = githubTokenFlag
 	}
 
+	repoRef := ""
+	if cmd.Flags().Changed("repo") {
+		repoRef = repoFlag
+	} else if envRepo := os.Getenv("FORGE_REPO"); envRepo != "" {
+		repoRef = envRepo
+	} else if gitInfo.Repo != "" {
+		repoRef = gitInfo.Repo
+		if owner == "" {
+			owner = gitInfo.Owner
+		}
+	}
+
 	repo := ""
-	if cmd.Flags().Lookup("repo") != nil {
-		repo = cmd.Flags().Lookup("repo").Value.String()
-		if !cmd.Flags().Changed("repo") && gitInfo.Repo != "" {
-			repo = gitInfo.Repo
+	if repoRef != "" {
+		if refOwner, refRepo, ok := parseRepoRef(repoRef); ok {
+			owner = refOwner
+			repo = refRepo
+		} else {
+			repo = repoRef
 		}
 	}
 

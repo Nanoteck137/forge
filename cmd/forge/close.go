@@ -1,60 +1,74 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
-	"strconv"
 
+	"github.com/nanoteck137/forge/output"
 	"github.com/nanoteck137/forge/service"
 	"github.com/spf13/cobra"
 )
 
+var (
+	closeComment  string
+	closeBodyFile string
+)
+
 var closeCmd = &cobra.Command{
-	Use:   "close <issue-number>",
+	Use:   "close <issue-ref>",
 	Short: "Close an issue",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg := resolveConfig(cmd)
 
-		if err := service.ValidateTokens(cfg.Server, cfg.Token, cfg.GitHubToken); err != nil {
+		if err := service.ValidateTokens(cfg.Server, cfg.Token, ""); err != nil {
 			return err
 		}
 
-		number, err := strconv.Atoi(args[0])
+		owner, repo, number, err := resolveIssueRef(cfg, args[0])
 		if err != nil {
-			return fmt.Errorf("invalid issue number: %s", args[0])
+			return err
 		}
 
-		if cfg.Repo == "" {
-			return fmt.Errorf("--repo is required")
+		if cmd.Flags().Changed("comment") && closeBodyFile != "" {
+			return output.Usagef("--comment and --body-file cannot be used together")
 		}
 
+		state := "closed"
 		issue, err := service.EditIssue(service.EditIssueInput{
 			Server: cfg.Server,
 			Token:  cfg.Token,
-			Owner:  cfg.Owner,
-			Repo:   cfg.Repo,
+			Owner:  owner,
+			Repo:   repo,
 			Number: number,
-			State:  "closed",
+			State:  &state,
 		})
 		if err != nil {
-			return fmt.Errorf("closing issue: %w", err)
+			return output.Wrap(err, "closing issue")
+		}
+
+		if cmd.Flags().Changed("comment") || closeBodyFile != "" {
+			body, err := resolveCommentBody(closeComment, closeBodyFile)
+			if err != nil {
+				return err
+			}
+			if body == "" {
+				return output.Usagef("comment body is empty")
+			}
+			if _, err := service.CreateIssueComment(service.CreateIssueCommentInput{
+				Server: cfg.Server,
+				Token:  cfg.Token,
+				Owner:  owner,
+				Repo:   repo,
+				Number: number,
+				Body:   body,
+			}); err != nil {
+				return output.Wrap(err, "adding comment")
+			}
 		}
 
 		if cfg.JSON {
-			out := struct {
-				Number int    `json:"number"`
-				Title  string `json:"title"`
-				State  string `json:"state"`
-				URL    string `json:"url"`
-			}{
-				Number: issue.Number,
-				Title:  issue.Title,
-				State:  issue.State,
-				URL:    issue.HTMLURL,
-			}
-			return json.NewEncoder(os.Stdout).Encode(out)
+			return output.WriteJSON(os.Stdout, issue)
 		}
 
 		fmt.Printf("✓ Closed issue #%d\n\n%s\n\n%s\n", issue.Number, issue.Title, issue.HTMLURL)
@@ -63,7 +77,8 @@ var closeCmd = &cobra.Command{
 }
 
 func init() {
-	closeCmd.Flags().StringVarP(&repoFlag, "repo", "r", gitInfo.Repo, "Repository name")
+	closeCmd.Flags().StringVarP(&closeComment, "comment", "c", "", "Add a comment when closing")
+	closeCmd.Flags().StringVar(&closeBodyFile, "body-file", "", "Read the comment body from a file")
 
 	issuesCmd.AddCommand(closeCmd)
 }

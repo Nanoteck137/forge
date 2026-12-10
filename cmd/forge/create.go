@@ -1,26 +1,27 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
 
+	"github.com/nanoteck137/forge/output"
 	"github.com/nanoteck137/forge/service"
 	"github.com/spf13/cobra"
 )
 
 var (
-	repoFlag      string
 	titleFlag     string
 	bodyFlag      string
 	bodyFileFlag  string
 	editorFlag    bool
+	signFlag      bool
 	labelFlags    []string
 	milestoneFlag string
 	assigneeFlags []string
+	dueDateFlag   string
 )
 
 var createCmd = &cobra.Command{
@@ -29,50 +30,48 @@ var createCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg := resolveConfig(cmd)
 
-		if err := service.ValidateTokens(cfg.Server, cfg.Token, cfg.GitHubToken); err != nil {
+		if err := service.ValidateTokens(cfg.Server, cfg.Token, ""); err != nil {
 			return err
 		}
 
-		if cfg.Repo == "" {
-			return fmt.Errorf("--repo is required")
+		owner, repo, err := requireRepo(cfg)
+		if err != nil {
+			return err
+		}
+
+		if cmd.Flags().Changed("body") && bodyFileFlag != "" {
+			return output.Usagef("--body and --body-file cannot be used together")
 		}
 
 		title := titleFlag
-		body, err := resolveBody(title)
+		body, err := resolveBody(cmd, title)
 		if err != nil {
 			return err
 		}
 
 		if title == "" {
-			return fmt.Errorf("--title is required (or provide a title via --editor)")
+			return output.Usagef("--title is required (or provide a title via --editor)")
 		}
 
 		issue, err := service.CreateIssue(service.CreateIssueInput{
 			Server:    cfg.Server,
 			Token:     cfg.Token,
-			Owner:     cfg.Owner,
-			Repo:      cfg.Repo,
+			Owner:     owner,
+			Repo:      repo,
 			Title:     title,
 			Body:      body,
 			Labels:    labelFlags,
 			Milestone: milestoneFlag,
 			Assignees: assigneeFlags,
+			DueDate:   dueDateFlag,
+			Sign:      signFlag,
 		})
 		if err != nil {
-			return fmt.Errorf("creating issue: %w", err)
+			return output.Wrap(err, "creating issue")
 		}
 
 		if cfg.JSON {
-			out := struct {
-				Number int    `json:"number"`
-				Title  string `json:"title"`
-				URL    string `json:"url"`
-			}{
-				Number: issue.Number,
-				Title:  issue.Title,
-				URL:    issue.HTMLURL,
-			}
-			return json.NewEncoder(os.Stdout).Encode(out)
+			return output.WriteJSON(os.Stdout, issue)
 		}
 
 		fmt.Printf("✓ Created issue #%d\n\n%s\n\n%s\n", issue.Number, issue.Title, issue.HTMLURL)
@@ -81,23 +80,17 @@ var createCmd = &cobra.Command{
 }
 
 func init() {
-	createCmd.Flags().StringVarP(&repoFlag, "repo", "r", gitInfo.Repo, "Repository name")
 	createCmd.Flags().StringVarP(&titleFlag, "title", "t", "", "Issue title")
 	createCmd.Flags().StringVarP(&bodyFlag, "body", "b", "", "Issue body")
 	createCmd.Flags().StringVar(&bodyFileFlag, "body-file", "", "Read issue body from file")
 	createCmd.Flags().BoolVar(&editorFlag, "editor", false, "Open editor to write issue")
+	createCmd.Flags().BoolVar(&signFlag, "sign", false, "Append the \"Created by forge\" footer")
 	createCmd.Flags().StringSliceVarP(&labelFlags, "label", "l", nil, "Labels (by name)")
 	createCmd.Flags().StringVarP(&milestoneFlag, "milestone", "m", "", "Milestone (by name)")
 	createCmd.Flags().StringSliceVarP(&assigneeFlags, "assignee", "a", nil, "Assignees (by username)")
+	createCmd.Flags().StringVar(&dueDateFlag, "due-date", "", "Due date (YYYY-MM-DD)")
 
 	issuesCmd.AddCommand(createCmd)
-}
-
-func unescape(s string) string {
-	s = strings.ReplaceAll(s, "\\n", "\n")
-	s = strings.ReplaceAll(s, "\\t", "\t")
-	s = strings.ReplaceAll(s, "\\\\", "\\")
-	return s
 }
 
 func isStdinPiped() bool {
@@ -108,17 +101,29 @@ func isStdinPiped() bool {
 	return fi.Mode()&os.ModeCharDevice == 0
 }
 
-func resolveBody(title string) (string, error) {
-	switch {
-	case bodyFlag != "":
-		return unescape(bodyFlag), nil
-
-	case bodyFileFlag != "":
-		data, err := os.ReadFile(bodyFileFlag)
+func readBodyFile(path string) (string, error) {
+	if path == "-" {
+		data, err := io.ReadAll(os.Stdin)
 		if err != nil {
-			return "", fmt.Errorf("reading body file: %w", err)
+			return "", fmt.Errorf("reading stdin: %w", err)
 		}
 		return string(data), nil
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("reading body file: %w", err)
+	}
+	return string(data), nil
+}
+
+func resolveBody(cmd *cobra.Command, title string) (string, error) {
+	switch {
+	case cmd.Flags().Changed("body"):
+		return bodyFlag, nil
+
+	case bodyFileFlag != "":
+		return readBodyFile(bodyFileFlag)
 
 	case isStdinPiped():
 		data, err := io.ReadAll(os.Stdin)

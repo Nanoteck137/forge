@@ -1,60 +1,74 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
-	"strconv"
 
+	"github.com/nanoteck137/forge/output"
 	"github.com/nanoteck137/forge/service"
 	"github.com/spf13/cobra"
 )
 
+var (
+	reopenComment  string
+	reopenBodyFile string
+)
+
 var reopenCmd = &cobra.Command{
-	Use:   "reopen <issue-number>",
+	Use:   "reopen <issue-ref>",
 	Short: "Reopen a closed issue",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg := resolveConfig(cmd)
 
-		if err := service.ValidateTokens(cfg.Server, cfg.Token, cfg.GitHubToken); err != nil {
+		if err := service.ValidateTokens(cfg.Server, cfg.Token, ""); err != nil {
 			return err
 		}
 
-		number, err := strconv.Atoi(args[0])
+		owner, repo, number, err := resolveIssueRef(cfg, args[0])
 		if err != nil {
-			return fmt.Errorf("invalid issue number: %s", args[0])
+			return err
 		}
 
-		if cfg.Repo == "" {
-			return fmt.Errorf("--repo is required")
+		if cmd.Flags().Changed("comment") && reopenBodyFile != "" {
+			return output.Usagef("--comment and --body-file cannot be used together")
 		}
 
+		state := "open"
 		issue, err := service.EditIssue(service.EditIssueInput{
 			Server: cfg.Server,
 			Token:  cfg.Token,
-			Owner:  cfg.Owner,
-			Repo:   cfg.Repo,
+			Owner:  owner,
+			Repo:   repo,
 			Number: number,
-			State:  "open",
+			State:  &state,
 		})
 		if err != nil {
-			return fmt.Errorf("reopening issue: %w", err)
+			return output.Wrap(err, "reopening issue")
+		}
+
+		if cmd.Flags().Changed("comment") || reopenBodyFile != "" {
+			body, err := resolveCommentBody(reopenComment, reopenBodyFile)
+			if err != nil {
+				return err
+			}
+			if body == "" {
+				return output.Usagef("comment body is empty")
+			}
+			if _, err := service.CreateIssueComment(service.CreateIssueCommentInput{
+				Server: cfg.Server,
+				Token:  cfg.Token,
+				Owner:  owner,
+				Repo:   repo,
+				Number: number,
+				Body:   body,
+			}); err != nil {
+				return output.Wrap(err, "adding comment")
+			}
 		}
 
 		if cfg.JSON {
-			out := struct {
-				Number int    `json:"number"`
-				Title  string `json:"title"`
-				State  string `json:"state"`
-				URL    string `json:"url"`
-			}{
-				Number: issue.Number,
-				Title:  issue.Title,
-				State:  issue.State,
-				URL:    issue.HTMLURL,
-			}
-			return json.NewEncoder(os.Stdout).Encode(out)
+			return output.WriteJSON(os.Stdout, issue)
 		}
 
 		fmt.Printf("✓ Reopened issue #%d\n\n%s\n\n%s\n", issue.Number, issue.Title, issue.HTMLURL)
@@ -63,7 +77,8 @@ var reopenCmd = &cobra.Command{
 }
 
 func init() {
-	reopenCmd.Flags().StringVarP(&repoFlag, "repo", "r", gitInfo.Repo, "Repository name")
+	reopenCmd.Flags().StringVarP(&reopenComment, "comment", "c", "", "Add a comment when reopening")
+	reopenCmd.Flags().StringVar(&reopenBodyFile, "body-file", "", "Read the comment body from a file")
 
 	issuesCmd.AddCommand(reopenCmd)
 }

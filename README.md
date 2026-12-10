@@ -19,13 +19,15 @@ A CLI tool for interacting with Forgejo instances from the terminal.
 - [x] `forge repo fork [name]` - Fork a repository
 
 ### Issues
-- [x] `forge issues list` - List issues with filters
-- [x] `forge issues view <number>` - View issue details
-- [x] `forge issues create` - Create a new issue
-- [x] `forge issues close <number>` - Close an issue
-- [x] `forge issues reopen <number>` - Reopen an issue
-- [ ] `forge issues comment <number>` - Add a comment to an issue
-- [ ] `forge issues comments <number>` - List comments on an issue
+- [x] `forge issue list` - List issues with filters
+- [x] `forge issue view <ref>` - View issue details (`123`, `#123`, `owner/repo#123`, or URL)
+- [x] `forge issue create` - Create a new issue
+- [x] `forge issue edit <ref>` - Edit title, body, state, labels, milestone, assignees, or due date
+- [x] `forge issue comment <ref>` - Add a comment to an issue
+- [x] `forge issue comments <ref>` - List comments on an issue
+- [x] `forge issue close <ref>` - Close an issue, optionally with a comment
+- [x] `forge issue reopen <ref>` - Reopen an issue, optionally with a comment
+- [x] `forge issues ...` and `forge i ...` - Aliases for the `issue` namespace
 
 ### Pull Requests
 - [ ] `forge pr list` - List pull requests

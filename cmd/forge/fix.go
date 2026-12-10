@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/nanoteck137/forge/output"
 	"github.com/nanoteck137/forge/service"
 	"github.com/spf13/cobra"
 )
@@ -13,22 +14,23 @@ var fixCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg := resolveConfig(cmd)
 
-		if err := service.ValidateTokens(cfg.Server, cfg.Token, cfg.GitHubToken); err != nil {
+		if err := service.ValidateTokens(cfg.Server, cfg.Token, ""); err != nil {
 			return err
 		}
 
-		if cfg.Repo == "" {
-			return fmt.Errorf("--repo is required")
+		owner, repo, err := requireRepo(cfg)
+		if err != nil {
+			return err
 		}
 
 		result, err := service.FixIssues(service.FixIssuesInput{
 			Server: cfg.Server,
 			Token:  cfg.Token,
-			Owner:  cfg.Owner,
-			Repo:   cfg.Repo,
+			Owner:  owner,
+			Repo:   repo,
 		})
 		if err != nil {
-			return err
+			return output.Wrap(err, "fixing issues")
 		}
 
 		fmt.Printf("Done. Fixed %d issues.\n", result.FixedCount)
@@ -37,7 +39,5 @@ var fixCmd = &cobra.Command{
 }
 
 func init() {
-	fixCmd.Flags().StringVarP(&repoFlag, "repo", "r", gitInfo.Repo, "Repository name")
-
 	issuesCmd.AddCommand(fixCmd)
 }

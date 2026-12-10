@@ -148,6 +148,26 @@ var editCmd = &cobra.Command{
 			return output.Usagef("no changes requested")
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "edit issue", map[string]any{
+				"issue":            fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"title":            input.Title,
+				"body":             input.Body,
+				"state":            input.State,
+				"add_labels":       input.AddLabels,
+				"remove_labels":    input.RemoveLabels,
+				"set_labels":       input.SetLabels,
+				"milestone":        input.Milestone,
+				"clear_milestone":  input.ClearMilestone,
+				"add_assignees":    input.AddAssignees,
+				"remove_assignees": input.RemoveAssignees,
+				"set_assignees":    input.SetAssignees,
+				"due_date":         input.DueDate,
+				"clear_due_date":   input.ClearDueDate,
+			})
+		}
+
 		issue, err := service.EditIssue(input)
 		if err != nil {
 			return output.Wrap(err, "editing issue")
@@ -180,6 +200,7 @@ func init() {
 
 	editCmd.Flags().StringVar(&editDueDate, "due-date", "", "Set due date (YYYY-MM-DD)")
 	editCmd.Flags().BoolVar(&editClearDueDate, "clear-due-date", false, "Clear the due date")
+	editCmd.Flags().Bool("dry-run", false, "Show the edit request without applying it")
 
 	issuesCmd.AddCommand(editCmd)
 }

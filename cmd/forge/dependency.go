@@ -15,6 +15,8 @@ type dependencyResult struct {
 	Dependency *forgejo.Issue `json:"dependency"`
 }
 
+var dependencyJSONL bool
+
 var dependencyCmd = &cobra.Command{
 	Use:   "dependency",
 	Short: "Manage issue dependencies",
@@ -39,6 +41,14 @@ var dependencyAddCmd = &cobra.Command{
 		dependencyOwner, dependencyRepo, dependencyNumber, err := resolveIssueRef(cfg, args[1])
 		if err != nil {
 			return err
+		}
+
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "add dependency", map[string]any{
+				"issue":      fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"dependency": fmt.Sprintf("%s/%s#%d", dependencyOwner, dependencyRepo, dependencyNumber),
+			})
 		}
 
 		dependency, err := service.AddIssueDependency(service.AddIssueDependencyInput{
@@ -99,6 +109,14 @@ var dependencyRemoveCmd = &cobra.Command{
 			return err
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "remove dependency", map[string]any{
+				"issue":      fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"dependency": fmt.Sprintf("%s/%s#%d", dependencyOwner, dependencyRepo, dependencyNumber),
+			})
+		}
+
 		issue, err := service.RemoveIssueDependency(service.RemoveIssueDependencyInput{
 			Server:           cfg.Server,
 			Token:            cfg.Token,
@@ -149,6 +167,13 @@ var dependencyListCmd = &cobra.Command{
 			return output.Wrap(err, "listing dependencies")
 		}
 
+		if dependencyJSONL {
+			if issues == nil {
+				issues = []forgejo.Issue{}
+			}
+			return output.WriteJSONL(os.Stdout, issues)
+		}
+
 		if cfg.JSON {
 			if issues == nil {
 				issues = []forgejo.Issue{}
@@ -174,6 +199,10 @@ var dependencyListCmd = &cobra.Command{
 }
 
 func init() {
+	dependencyAddCmd.Flags().Bool("dry-run", false, "Show the dependency request without applying it")
+	dependencyRemoveCmd.Flags().Bool("dry-run", false, "Show the dependency removal without applying it")
+	dependencyListCmd.Flags().BoolVar(&dependencyJSONL, "jsonl", false, "Output one JSON object per line")
+
 	dependencyCmd.AddCommand(dependencyAddCmd)
 	dependencyCmd.AddCommand(dependencyRemoveCmd)
 	dependencyCmd.AddCommand(dependencyListCmd)

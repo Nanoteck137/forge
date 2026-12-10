@@ -141,6 +141,16 @@ var milestoneCreateCmd = &cobra.Command{
 			return err
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "create milestone", map[string]any{
+				"repo":        owner + "/" + repo,
+				"title":       milestoneCreateTitle,
+				"description": milestoneCreateDescription,
+				"due_date":    milestoneCreateDueDate,
+			})
+		}
+
 		milestone, err := service.CreateMilestone(service.CreateMilestoneInput{
 			Server:      cfg.Server,
 			Token:       cfg.Token,
@@ -209,6 +219,18 @@ var milestoneEditCmd = &cobra.Command{
 			return output.Usagef("no changes requested")
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "edit milestone", map[string]any{
+				"repo":        owner + "/" + repo,
+				"title":       args[0],
+				"new_title":   title,
+				"description": description,
+				"due_date":    dueDate,
+				"state":       state,
+			})
+		}
+
 		milestone, err := service.EditMilestone(service.EditMilestoneInput{
 			Server:      cfg.Server,
 			Token:       cfg.Token,
@@ -249,6 +271,14 @@ var milestoneCloseCmd = &cobra.Command{
 			return err
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "close milestone", map[string]any{
+				"repo":  owner + "/" + repo,
+				"title": args[0],
+			})
+		}
+
 		state := "closed"
 		milestone, err := service.EditMilestone(service.EditMilestoneInput{
 			Server: cfg.Server,
@@ -287,6 +317,14 @@ var milestoneDeleteCmd = &cobra.Command{
 			return err
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "delete milestone", map[string]any{
+				"repo":  owner + "/" + repo,
+				"title": args[0],
+			})
+		}
+
 		if err := confirmAction(milestoneDeleteYes, fmt.Sprintf("Delete milestone %q?", args[0])); err != nil {
 			return err
 		}
@@ -319,13 +357,17 @@ func init() {
 	milestoneCreateCmd.Flags().StringVarP(&milestoneCreateTitle, "title", "t", "", "Milestone title")
 	milestoneCreateCmd.Flags().StringVarP(&milestoneCreateDescription, "description", "d", "", "Milestone description")
 	milestoneCreateCmd.Flags().StringVar(&milestoneCreateDueDate, "due-date", "", "Due date (YYYY-MM-DD)")
+	milestoneCreateCmd.Flags().Bool("dry-run", false, "Show the create request without applying it")
 
 	milestoneEditCmd.Flags().StringVarP(&milestoneEditTitle, "title", "t", "", "New milestone title")
 	milestoneEditCmd.Flags().StringVarP(&milestoneEditDescription, "description", "d", "", "New milestone description")
 	milestoneEditCmd.Flags().StringVar(&milestoneEditDueDate, "due-date", "", "New due date (YYYY-MM-DD)")
 	milestoneEditCmd.Flags().StringVarP(&milestoneEditState, "state", "s", "", "New state (open, closed)")
+	milestoneEditCmd.Flags().Bool("dry-run", false, "Show the edit request without applying it")
 
+	milestoneCloseCmd.Flags().Bool("dry-run", false, "Show the close request without applying it")
 	milestoneDeleteCmd.Flags().BoolVarP(&milestoneDeleteYes, "yes", "y", false, "Skip confirmation")
+	milestoneDeleteCmd.Flags().Bool("dry-run", false, "Show the delete request without applying it")
 
 	milestoneCmd.AddCommand(milestoneListCmd)
 	milestoneCmd.AddCommand(milestoneViewCmd)

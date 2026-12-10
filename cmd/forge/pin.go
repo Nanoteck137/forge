@@ -39,6 +39,14 @@ func setIssuePinned(cmd *cobra.Command, rawRef string, pinned bool) error {
 		return err
 	}
 
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
+	if dryRun {
+		return writeDryRun(cfg, "pin issue", map[string]any{
+			"issue":  fmt.Sprintf("%s/%s#%d", owner, repo, number),
+			"pinned": pinned,
+		})
+	}
+
 	issue, err := service.PinIssue(service.PinIssueInput{
 		Server: cfg.Server,
 		Token:  cfg.Token,
@@ -64,6 +72,9 @@ func setIssuePinned(cmd *cobra.Command, rawRef string, pinned bool) error {
 }
 
 func init() {
+	pinCmd.Flags().Bool("dry-run", false, "Show the pin request without applying it")
+	unpinCmd.Flags().Bool("dry-run", false, "Show the unpin request without applying it")
+
 	issuesCmd.AddCommand(pinCmd)
 	issuesCmd.AddCommand(unpinCmd)
 }

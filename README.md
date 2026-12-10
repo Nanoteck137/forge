@@ -32,6 +32,14 @@ A CLI tool for interacting with Forgejo instances from the terminal.
 - [x] `forge issue pin/unpin <ref>` - Pin or unpin an issue
 - [x] `forge issue subscribe/unsubscribe <ref>` - Manage issue subscriptions
 - [x] `forge issue list --all-repos` - Search across repositories
+- [x] `forge issue next` - Find the next agent-ready issue
+- [x] `forge issue claim/release <ref>` - Claim or release work as the current user
+- [x] `forge issue context <ref>` - Get issue, comments, dependencies, repo, and user
+- [x] `forge issue export <ref>` - Export markdown with frontmatter
+- [x] `forge issue import <file>` - Create or update an issue from markdown
+- [x] `forge issue create --dedupe-key <key>` - Idempotent issue creation
+- [x] `forge issue list --quiet` / `--jsonl` - Script-friendly list output
+- [x] `--dry-run` on issue, label, and milestone mutations
 - [x] `forge issues ...` and `forge i ...` - Aliases for the `issue` namespace
 
 ### Pull Requests

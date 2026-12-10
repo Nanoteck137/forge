@@ -1,6 +1,6 @@
 # Issue handling: design and implementation plan
 
-Status: Phase 2 implemented
+Status: Phase 3 implemented
 Last updated: 2026-12-10
 
 ## Summary
@@ -47,8 +47,18 @@ Phase 2 is implemented:
 - [x] `label init --preset watchbook`
 - [x] Aligned issue tables and repository-aware cross-repo output
 
-Not yet implemented: agent commands (`next`, `claim`, `context`), import/export,
-and the markdown migration helper.
+Phase 3 is implemented:
+
+- [x] `issue next` with priority, milestone due date, and update ordering
+- [x] `issue claim` and `issue release` with assignment, labels, and comments
+- [x] `issue context` with issue, comments, dependencies, repository, and user
+- [x] Idempotent create with `--dedupe-key`
+- [x] `--quiet` and `--jsonl` list output
+- [x] `--dry-run` for issue, label, and milestone mutations
+- [x] Markdown `issue export` and `issue import` with frontmatter
+
+Not yet implemented: optional batch operations from stdin, the markdown
+migration helper, and the documentation cleanup pass.
 
 ## Goals
 

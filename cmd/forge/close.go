@@ -34,6 +34,25 @@ var closeCmd = &cobra.Command{
 			return output.Usagef("--comment and --body-file cannot be used together")
 		}
 
+		comment := ""
+		if cmd.Flags().Changed("comment") || closeBodyFile != "" {
+			comment, err = resolveCommentBody(closeComment, closeBodyFile)
+			if err != nil {
+				return err
+			}
+			if comment == "" {
+				return output.Usagef("comment body is empty")
+			}
+		}
+
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "close issue", map[string]any{
+				"issue":   fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"comment": comment,
+			})
+		}
+
 		state := "closed"
 		issue, err := service.EditIssue(service.EditIssueInput{
 			Server: cfg.Server,
@@ -47,21 +66,14 @@ var closeCmd = &cobra.Command{
 			return output.Wrap(err, "closing issue")
 		}
 
-		if cmd.Flags().Changed("comment") || closeBodyFile != "" {
-			body, err := resolveCommentBody(closeComment, closeBodyFile)
-			if err != nil {
-				return err
-			}
-			if body == "" {
-				return output.Usagef("comment body is empty")
-			}
+		if comment != "" {
 			if _, err := service.CreateIssueComment(service.CreateIssueCommentInput{
 				Server: cfg.Server,
 				Token:  cfg.Token,
 				Owner:  owner,
 				Repo:   repo,
 				Number: number,
-				Body:   body,
+				Body:   comment,
 			}); err != nil {
 				return output.Wrap(err, "adding comment")
 			}
@@ -79,6 +91,7 @@ var closeCmd = &cobra.Command{
 func init() {
 	closeCmd.Flags().StringVarP(&closeComment, "comment", "c", "", "Add a comment when closing")
 	closeCmd.Flags().StringVar(&closeBodyFile, "body-file", "", "Read the comment body from a file")
+	closeCmd.Flags().Bool("dry-run", false, "Show the close request without applying it")
 
 	issuesCmd.AddCommand(closeCmd)
 }

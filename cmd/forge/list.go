@@ -33,6 +33,8 @@ var (
 	listAssignedMe  bool
 	listCreatedMe   bool
 	listMentionedMe bool
+	listJSONL       bool
+	listQuiet       bool
 )
 
 var listCmd = &cobra.Command{
@@ -140,6 +142,24 @@ var listCmd = &cobra.Command{
 			issues = result.Issues
 		}
 
+		if listQuiet {
+			for _, issue := range issues {
+				if issue.Repository != nil && issue.Repository.FullName != "" {
+					fmt.Printf("%s#%d\n", issue.Repository.FullName, issue.Number)
+				} else {
+					fmt.Printf("#%d\n", issue.Number)
+				}
+			}
+			return nil
+		}
+
+		if listJSONL {
+			if issues == nil {
+				issues = []forgejo.Issue{}
+			}
+			return output.WriteJSONL(os.Stdout, issues)
+		}
+
 		if cfg.JSON {
 			if issues == nil {
 				issues = []forgejo.Issue{}
@@ -180,6 +200,8 @@ func init() {
 	listCmd.Flags().BoolVar(&listAssignedMe, "assigned-me", false, "Only issues assigned to the current user (--all-repos)")
 	listCmd.Flags().BoolVar(&listCreatedMe, "created-me", false, "Only issues created by the current user (--all-repos)")
 	listCmd.Flags().BoolVar(&listMentionedMe, "mentioned-me", false, "Only issues mentioning the current user (--all-repos)")
+	listCmd.Flags().BoolVar(&listJSONL, "jsonl", false, "Output one JSON object per line")
+	listCmd.Flags().BoolVar(&listQuiet, "quiet", false, "Print issue references only")
 
 	issuesCmd.AddCommand(listCmd)
 }

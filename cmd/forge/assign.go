@@ -25,6 +25,14 @@ var assignCmd = &cobra.Command{
 			return err
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "assign issue", map[string]any{
+				"issue": fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"users": args[1:],
+			})
+		}
+
 		issue, err := service.EditIssue(service.EditIssueInput{
 			Server:       cfg.Server,
 			Token:        cfg.Token,
@@ -62,6 +70,14 @@ var unassignCmd = &cobra.Command{
 			return err
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "unassign issue", map[string]any{
+				"issue": fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"users": args[1:],
+			})
+		}
+
 		issue, err := service.EditIssue(service.EditIssueInput{
 			Server:          cfg.Server,
 			Token:           cfg.Token,
@@ -95,6 +111,9 @@ func joinNames(names []string) string {
 }
 
 func init() {
+	assignCmd.Flags().Bool("dry-run", false, "Show the assignment request without applying it")
+	unassignCmd.Flags().Bool("dry-run", false, "Show the unassignment request without applying it")
+
 	issuesCmd.AddCommand(assignCmd)
 	issuesCmd.AddCommand(unassignCmd)
 }

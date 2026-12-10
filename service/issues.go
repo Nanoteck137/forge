@@ -189,6 +189,80 @@ func CreateIssue(input CreateIssueInput) (*forgejo.Issue, error) {
 	return client.CreateIssue(input.Owner, input.Repo, req)
 }
 
+type CreateIssueResult struct {
+	Issue   *forgejo.Issue
+	Created bool
+}
+
+func CreateIssueDeduped(input CreateIssueInput, key string) (*CreateIssueResult, error) {
+	if key == "" {
+		issue, err := CreateIssue(input)
+		if err != nil {
+			return nil, err
+		}
+		return &CreateIssueResult{Issue: issue, Created: true}, nil
+	}
+
+	marker, err := dedupeMarker(key)
+	if err != nil {
+		return nil, err
+	}
+
+	existing, err := findIssueByMarker(input, marker)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil {
+		return &CreateIssueResult{Issue: existing, Created: false}, nil
+	}
+
+	body := input.Body
+	if body != "" {
+		body += "\n\n"
+	}
+	body += marker
+	input.Body = body
+
+	issue, err := CreateIssue(input)
+	if err != nil {
+		return nil, err
+	}
+	return &CreateIssueResult{Issue: issue, Created: true}, nil
+}
+
+func findIssueByMarker(input CreateIssueInput, marker string) (*forgejo.Issue, error) {
+	result, err := ListAllIssues(ListIssuesInput{
+		Server: input.Server,
+		Token:  input.Token,
+		Owner:  input.Owner,
+		Repo:   input.Repo,
+		State:  "all",
+		Type:   "issues",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("searching for existing issue: %w", err)
+	}
+
+	for i := range result.Issues {
+		if strings.Contains(result.Issues[i].Body, marker) {
+			return &result.Issues[i], nil
+		}
+	}
+
+	return nil, nil
+}
+
+func dedupeMarker(key string) (string, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return "", fmt.Errorf("dedupe key cannot be empty")
+	}
+	if strings.Contains(key, "-->") {
+		return "", fmt.Errorf("dedupe key cannot contain -->")
+	}
+	return "<!-- forge:key=" + key + " -->", nil
+}
+
 type GetIssueInput struct {
 	Server string
 	Token  string
@@ -222,6 +296,7 @@ type EditIssueInput struct {
 
 	AddAssignees    []string
 	RemoveAssignees []string
+	SetAssignees    []string
 
 	DueDate      *string
 	ClearDueDate bool
@@ -255,11 +330,14 @@ func EditIssue(input EditIssueInput) (*forgejo.Issue, error) {
 		req.DueDate = &empty
 	}
 
-	needsCurrent := len(input.AddAssignees) > 0 || len(input.RemoveAssignees) > 0
+	needsCurrent := input.SetAssignees == nil && (len(input.AddAssignees) > 0 || len(input.RemoveAssignees) > 0)
 	var current *forgejo.Issue
 	var err error
 
-	if needsCurrent {
+	if input.SetAssignees != nil {
+		assignees := input.SetAssignees
+		req.Assignees = &assignees
+	} else if needsCurrent {
 		current, err = client.GetIssue(input.Owner, input.Repo, input.Number)
 		if err != nil {
 			return nil, fmt.Errorf("fetching issue: %w", err)
@@ -447,6 +525,11 @@ type GetIssueCommentsInput struct {
 func GetIssueComments(input GetIssueCommentsInput) ([]forgejo.Comment, error) {
 	client := forgejo.NewClient(input.Server, input.Token)
 	return client.ListIssueComments(input.Owner, input.Repo, input.Number, input.Page, input.Limit)
+}
+
+func GetAllIssueComments(input GetIssueCommentsInput) ([]forgejo.Comment, error) {
+	client := forgejo.NewClient(input.Server, input.Token)
+	return listAllIssueComments(client, input.Owner, input.Repo, input.Number)
 }
 
 type CreateIssueCommentInput struct {

@@ -91,6 +91,16 @@ var labelCreateCmd = &cobra.Command{
 			return err
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "create label", map[string]any{
+				"repo":        owner + "/" + repo,
+				"name":        labelName,
+				"color":       labelColor,
+				"description": labelDescription,
+			})
+		}
+
 		label, err := service.CreateLabel(service.CreateLabelInput{
 			Server:      cfg.Server,
 			Token:       cfg.Token,
@@ -151,6 +161,17 @@ var labelEditCmd = &cobra.Command{
 			return output.Usagef("no changes requested")
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "edit label", map[string]any{
+				"repo":        owner + "/" + repo,
+				"name":        args[0],
+				"new_name":    newName,
+				"color":       color,
+				"description": description,
+			})
+		}
+
 		label, err := service.EditLabel(service.EditLabelInput{
 			Server:      cfg.Server,
 			Token:       cfg.Token,
@@ -188,6 +209,14 @@ var labelDeleteCmd = &cobra.Command{
 		owner, repo, err := requireRepo(cfg)
 		if err != nil {
 			return err
+		}
+
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "delete label", map[string]any{
+				"repo": owner + "/" + repo,
+				"name": args[0],
+			})
 		}
 
 		if err := confirmAction(labelDeleteYes, fmt.Sprintf("Delete label %q?", args[0])); err != nil {
@@ -267,12 +296,15 @@ func init() {
 	labelCreateCmd.Flags().StringVarP(&labelName, "name", "n", "", "Label name")
 	labelCreateCmd.Flags().StringVarP(&labelColor, "color", "c", "", "Label color (hex)")
 	labelCreateCmd.Flags().StringVarP(&labelDescription, "description", "d", "", "Label description")
+	labelCreateCmd.Flags().Bool("dry-run", false, "Show the create request without applying it")
 
 	labelEditCmd.Flags().StringVarP(&labelNewName, "name", "n", "", "New label name")
 	labelEditCmd.Flags().StringVarP(&labelColor, "color", "c", "", "New label color (hex)")
 	labelEditCmd.Flags().StringVarP(&labelDescription, "description", "d", "", "New label description")
+	labelEditCmd.Flags().Bool("dry-run", false, "Show the edit request without applying it")
 
 	labelDeleteCmd.Flags().BoolVarP(&labelDeleteYes, "yes", "y", false, "Skip confirmation")
+	labelDeleteCmd.Flags().Bool("dry-run", false, "Show the delete request without applying it")
 
 	labelInitCmd.Flags().StringVar(&labelPreset, "preset", "watchbook", "Label preset")
 	labelInitCmd.Flags().BoolVar(&labelDryRun, "dry-run", false, "Show what would be created")

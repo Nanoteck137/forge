@@ -76,6 +76,20 @@ func printIssueTable(issues []forgejo.Issue, showRepo bool) {
 	_ = writer.Flush()
 }
 
+func writeDryRun(cfg ResolvedConfig, action string, payload any) error {
+	if cfg.JSON {
+		return output.WriteJSON(os.Stdout, map[string]any{
+			"dry_run": true,
+			"action":  action,
+			"request": payload,
+		})
+	}
+
+	fmt.Printf("Dry run: %s\n", action)
+	fmt.Println(toJSON(payload))
+	return nil
+}
+
 func confirmAction(yes bool, prompt string) error {
 	if yes {
 		return nil

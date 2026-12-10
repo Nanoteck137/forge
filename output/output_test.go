@@ -59,6 +59,27 @@ func TestWriteErrorJSON(t *testing.T) {
 	}
 }
 
+func TestWriteJSONL(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteJSONL(&buf, []map[string]any{{"number": 1}, {"number": 2}}); err != nil {
+		t.Fatal(err)
+	}
+
+	lines := bytes.Split(bytes.TrimSpace(buf.Bytes()), []byte("\n"))
+	if len(lines) != 2 {
+		t.Fatalf("lines = %d", len(lines))
+	}
+	for i, line := range lines {
+		var value map[string]any
+		if err := json.Unmarshal(line, &value); err != nil {
+			t.Fatal(err)
+		}
+		if value["number"] != float64(i+1) {
+			t.Fatalf("line %d = %#v", i, value)
+		}
+	}
+}
+
 func TestWrapPreservesStatus(t *testing.T) {
 	err := Wrap(statusError{status: http.StatusConflict}, "claiming issue")
 

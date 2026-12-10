@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/nanoteck137/forge/forgejo"
 	"github.com/nanoteck137/forge/output"
 	"github.com/nanoteck137/forge/service"
 	"github.com/spf13/cobra"
@@ -22,6 +23,7 @@ var (
 	milestoneFlag string
 	assigneeFlags []string
 	dueDateFlag   string
+	dedupeKeyFlag string
 )
 
 var createCmd = &cobra.Command{
@@ -53,7 +55,7 @@ var createCmd = &cobra.Command{
 			return output.Usagef("--title is required (or provide a title via --editor)")
 		}
 
-		issue, err := service.CreateIssue(service.CreateIssueInput{
+		input := service.CreateIssueInput{
 			Server:    cfg.Server,
 			Token:     cfg.Token,
 			Owner:     owner,
@@ -65,13 +67,49 @@ var createCmd = &cobra.Command{
 			Assignees: assigneeFlags,
 			DueDate:   dueDateFlag,
 			Sign:      signFlag,
-		})
-		if err != nil {
-			return output.Wrap(err, "creating issue")
+		}
+
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "create issue", map[string]any{
+				"repo":       owner + "/" + repo,
+				"title":      title,
+				"body":       body,
+				"labels":     labelFlags,
+				"milestone":  milestoneFlag,
+				"assignees":  assigneeFlags,
+				"due_date":   dueDateFlag,
+				"sign":       signFlag,
+				"dedupe_key": dedupeKeyFlag,
+			})
+		}
+
+		var (
+			issue   *forgejo.Issue
+			created = true
+		)
+
+		if dedupeKeyFlag != "" {
+			result, err := service.CreateIssueDeduped(input, dedupeKeyFlag)
+			if err != nil {
+				return output.Wrap(err, "creating issue")
+			}
+			issue = result.Issue
+			created = result.Created
+		} else {
+			issue, err = service.CreateIssue(input)
+			if err != nil {
+				return output.Wrap(err, "creating issue")
+			}
 		}
 
 		if cfg.JSON {
 			return output.WriteJSON(os.Stdout, issue)
+		}
+
+		if !created {
+			fmt.Printf("✓ Using existing issue #%d\n\n%s\n\n%s\n", issue.Number, issue.Title, issue.HTMLURL)
+			return nil
 		}
 
 		fmt.Printf("✓ Created issue #%d\n\n%s\n\n%s\n", issue.Number, issue.Title, issue.HTMLURL)
@@ -89,6 +127,8 @@ func init() {
 	createCmd.Flags().StringVarP(&milestoneFlag, "milestone", "m", "", "Milestone (by name)")
 	createCmd.Flags().StringSliceVarP(&assigneeFlags, "assignee", "a", nil, "Assignees (by username)")
 	createCmd.Flags().StringVar(&dueDateFlag, "due-date", "", "Due date (YYYY-MM-DD)")
+	createCmd.Flags().StringVar(&dedupeKeyFlag, "dedupe-key", "", "Reuse an existing issue with the same key")
+	createCmd.Flags().Bool("dry-run", false, "Show the create request without applying it")
 
 	issuesCmd.AddCommand(createCmd)
 }

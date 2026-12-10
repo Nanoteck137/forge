@@ -20,6 +20,7 @@ var (
 
 	commentsLimit int
 	commentsPage  int
+	commentsJSONL bool
 )
 
 var commentCmd = &cobra.Command{
@@ -48,6 +49,14 @@ var commentCmd = &cobra.Command{
 		}
 		if body == "" {
 			return output.Usagef("comment body is empty")
+		}
+
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "add comment", map[string]any{
+				"issue": fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"body":  body,
+			})
 		}
 
 		comment, err := service.CreateIssueComment(service.CreateIssueCommentInput{
@@ -98,6 +107,13 @@ var commentsCmd = &cobra.Command{
 		})
 		if err != nil {
 			return output.Wrap(err, "listing comments")
+		}
+
+		if commentsJSONL {
+			if comments == nil {
+				comments = []forgejo.Comment{}
+			}
+			return output.WriteJSONL(os.Stdout, comments)
 		}
 
 		if cfg.JSON {
@@ -188,9 +204,11 @@ func init() {
 	commentCmd.Flags().StringVarP(&commentBody, "body", "b", "", "Comment body")
 	commentCmd.Flags().StringVar(&commentBodyFile, "body-file", "", "Read comment body from a file")
 	commentCmd.Flags().BoolVar(&commentEditor, "editor", false, "Open editor to write the comment")
+	commentCmd.Flags().Bool("dry-run", false, "Show the comment request without applying it")
 
 	commentsCmd.Flags().IntVar(&commentsLimit, "limit", 0, "Maximum number of comments")
 	commentsCmd.Flags().IntVar(&commentsPage, "page", 0, "Page number")
+	commentsCmd.Flags().BoolVar(&commentsJSONL, "jsonl", false, "Output one JSON object per line")
 
 	issuesCmd.AddCommand(commentCmd)
 	issuesCmd.AddCommand(commentsCmd)

@@ -39,6 +39,14 @@ func setIssueSubscribed(cmd *cobra.Command, rawRef string, subscribe bool) error
 		return err
 	}
 
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
+	if dryRun {
+		return writeDryRun(cfg, "subscribe issue", map[string]any{
+			"issue":     fmt.Sprintf("%s/%s#%d", owner, repo, number),
+			"subscribe": subscribe,
+		})
+	}
+
 	issue, err := service.SubscribeIssue(service.SubscribeIssueInput{
 		Server:    cfg.Server,
 		Token:     cfg.Token,
@@ -64,6 +72,9 @@ func setIssueSubscribed(cmd *cobra.Command, rawRef string, subscribe bool) error
 }
 
 func init() {
+	subscribeCmd.Flags().Bool("dry-run", false, "Show the subscribe request without applying it")
+	unsubscribeCmd.Flags().Bool("dry-run", false, "Show the unsubscribe request without applying it")
+
 	issuesCmd.AddCommand(subscribeCmd)
 	issuesCmd.AddCommand(unsubscribeCmd)
 }

@@ -34,6 +34,25 @@ var reopenCmd = &cobra.Command{
 			return output.Usagef("--comment and --body-file cannot be used together")
 		}
 
+		comment := ""
+		if cmd.Flags().Changed("comment") || reopenBodyFile != "" {
+			comment, err = resolveCommentBody(reopenComment, reopenBodyFile)
+			if err != nil {
+				return err
+			}
+			if comment == "" {
+				return output.Usagef("comment body is empty")
+			}
+		}
+
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
+		if dryRun {
+			return writeDryRun(cfg, "reopen issue", map[string]any{
+				"issue":   fmt.Sprintf("%s/%s#%d", owner, repo, number),
+				"comment": comment,
+			})
+		}
+
 		state := "open"
 		issue, err := service.EditIssue(service.EditIssueInput{
 			Server: cfg.Server,
@@ -47,21 +66,14 @@ var reopenCmd = &cobra.Command{
 			return output.Wrap(err, "reopening issue")
 		}
 
-		if cmd.Flags().Changed("comment") || reopenBodyFile != "" {
-			body, err := resolveCommentBody(reopenComment, reopenBodyFile)
-			if err != nil {
-				return err
-			}
-			if body == "" {
-				return output.Usagef("comment body is empty")
-			}
+		if comment != "" {
 			if _, err := service.CreateIssueComment(service.CreateIssueCommentInput{
 				Server: cfg.Server,
 				Token:  cfg.Token,
 				Owner:  owner,
 				Repo:   repo,
 				Number: number,
-				Body:   body,
+				Body:   comment,
 			}); err != nil {
 				return output.Wrap(err, "adding comment")
 			}
@@ -79,6 +91,7 @@ var reopenCmd = &cobra.Command{
 func init() {
 	reopenCmd.Flags().StringVarP(&reopenComment, "comment", "c", "", "Add a comment when reopening")
 	reopenCmd.Flags().StringVar(&reopenBodyFile, "body-file", "", "Read the comment body from a file")
+	reopenCmd.Flags().Bool("dry-run", false, "Show the reopen request without applying it")
 
 	issuesCmd.AddCommand(reopenCmd)
 }

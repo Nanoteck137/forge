@@ -56,11 +56,16 @@ func CreateMilestone(input CreateMilestoneInput) (*forgejo.Milestone, error) {
 		return nil, fmt.Errorf("milestone title is required")
 	}
 
+	dueDate, err := normalizeDueDate(input.DueDate)
+	if err != nil {
+		return nil, err
+	}
+
 	client := forgejo.NewClient(input.Server, input.Token)
 	return client.CreateMilestone(input.Owner, input.Repo, forgejo.CreateMilestoneRequest{
 		Title:       input.Title,
 		Description: input.Description,
-		DueDate:     input.DueDate,
+		DueDate:     dueDate,
 	})
 }
 
@@ -87,10 +92,19 @@ func EditMilestone(input EditMilestoneInput) (*forgejo.Milestone, error) {
 		return nil, fmt.Errorf("milestone title is required")
 	}
 
+	var dueDate *string
+	if input.DueDate != nil {
+		normalized, err := normalizeDueDate(*input.DueDate)
+		if err != nil {
+			return nil, err
+		}
+		dueDate = &normalized
+	}
+
 	return client.EditMilestone(input.Owner, input.Repo, id, forgejo.EditMilestoneRequest{
 		Title:       input.NewTitle,
 		Description: input.Description,
-		DueDate:     input.DueDate,
+		DueDate:     dueDate,
 		State:       input.State,
 	})
 }

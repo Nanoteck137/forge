@@ -63,6 +63,67 @@ func TestCreateIssueSignIsOptional(t *testing.T) {
 	}
 }
 
+func TestCreateIssueNormalizesDueDate(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/repos/owner/repo/issues" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+
+		var req forgejo.CreateIssueRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		if req.DueDate != "2026-12-31T00:00:00Z" {
+			t.Fatalf("due date = %q", req.DueDate)
+		}
+
+		_ = json.NewEncoder(w).Encode(forgejo.Issue{Number: 1, DueDate: req.DueDate})
+	}))
+	defer server.Close()
+
+	if _, err := CreateIssue(CreateIssueInput{
+		Server:  server.URL,
+		Owner:   "owner",
+		Repo:    "repo",
+		Title:   "due date",
+		DueDate: "2026-12-31",
+	}); err != nil {
+		t.Fatalf("CreateIssue: %v", err)
+	}
+}
+
+func TestEditIssueClearsDueDate(t *testing.T) {
+	var patched map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPatch || r.URL.Path != "/api/v1/repos/owner/repo/issues/1" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&patched); err != nil {
+			t.Fatal(err)
+		}
+		_ = json.NewEncoder(w).Encode(forgejo.Issue{Number: 1})
+	}))
+	defer server.Close()
+
+	if _, err := EditIssue(EditIssueInput{
+		Server:       server.URL,
+		Owner:        "owner",
+		Repo:         "repo",
+		Number:       1,
+		ClearDueDate: true,
+	}); err != nil {
+		t.Fatalf("EditIssue: %v", err)
+	}
+
+	if patched["unset_due_date"] != true {
+		t.Fatalf("patch = %#v", patched)
+	}
+	if _, ok := patched["due_date"]; ok {
+		t.Fatalf("due_date should be omitted: %#v", patched)
+	}
+}
+
 func TestFilterIssuesByLabels(t *testing.T) {
 	issues := []forgejo.Issue{
 		{Number: 1, Labels: []forgejo.Label{{Name: "bug"}, {Name: "backend"}}},

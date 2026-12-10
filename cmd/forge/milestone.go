@@ -73,7 +73,7 @@ var milestoneListCmd = &cobra.Command{
 		fmt.Fprintln(writer, "TITLE\tSTATE\tDUE\tOPEN\tCLOSED\tDESCRIPTION")
 		for _, milestone := range milestones {
 			fmt.Fprintf(writer, "%s\t%s\t%s\t%d\t%d\t%s\n",
-				milestone.Title, milestone.State, milestone.DueDate,
+				milestone.Title, milestone.State, formatDate(milestone.DueDate),
 				milestone.OpenIssues, milestone.ClosedIssues, milestone.Description)
 		}
 		_ = writer.Flush()
@@ -115,7 +115,7 @@ var milestoneViewCmd = &cobra.Command{
 
 		fmt.Printf("%s\n", milestone.Title)
 		fmt.Printf("State:       %s\n", milestone.State)
-		fmt.Printf("Due date:    %s\n", milestone.DueDate)
+		fmt.Printf("Due date:    %s\n", formatDate(milestone.DueDate))
 		fmt.Printf("Open:        %d\n", milestone.OpenIssues)
 		fmt.Printf("Closed:      %d\n", milestone.ClosedIssues)
 		if milestone.Description != "" {

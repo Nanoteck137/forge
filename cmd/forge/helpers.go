@@ -110,6 +110,20 @@ func confirmAction(yes bool, prompt string) error {
 	return nil
 }
 
+func formatDate(s string) string {
+	if s == "" {
+		return ""
+	}
+
+	for _, layout := range []string{time.RFC3339, "2006-01-02"} {
+		if parsed, err := time.Parse(layout, s); err == nil {
+			return parsed.Format("2006-01-02")
+		}
+	}
+
+	return s
+}
+
 func formatTime(s string) string {
 	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {

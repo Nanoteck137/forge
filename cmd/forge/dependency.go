@@ -51,7 +51,7 @@ var dependencyAddCmd = &cobra.Command{
 			})
 		}
 
-		dependency, err := service.AddIssueDependency(service.AddIssueDependencyInput{
+		issue, err := service.AddIssueDependency(service.AddIssueDependencyInput{
 			Server:           cfg.Server,
 			Token:            cfg.Token,
 			Owner:            owner,
@@ -65,15 +65,15 @@ var dependencyAddCmd = &cobra.Command{
 			return output.Wrap(err, "adding dependency")
 		}
 
-		issue, err := service.GetIssue(service.GetIssueInput{
+		dependency, err := service.GetIssue(service.GetIssueInput{
 			Server: cfg.Server,
 			Token:  cfg.Token,
-			Owner:  owner,
-			Repo:   repo,
-			Number: number,
+			Owner:  dependencyOwner,
+			Repo:   dependencyRepo,
+			Number: dependencyNumber,
 		})
 		if err != nil {
-			return output.Wrap(err, "fetching issue")
+			return output.Wrap(err, "fetching dependency")
 		}
 
 		if cfg.JSON {

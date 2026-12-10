@@ -31,6 +31,35 @@ func TestListMilestonesWithState(t *testing.T) {
 	}
 }
 
+func TestMilestoneDueOnJSON(t *testing.T) {
+	body, err := json.Marshal(CreateMilestoneRequest{
+		Title:   "0.1.0",
+		DueDate: "2026-12-31T00:00:00Z",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var request map[string]any
+	if err := json.Unmarshal(body, &request); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := request["due_on"]; !ok {
+		t.Fatalf("due_on missing from %s", body)
+	}
+	if _, ok := request["due_date"]; ok {
+		t.Fatalf("unexpected due_date in %s", body)
+	}
+
+	var milestone Milestone
+	if err := json.Unmarshal([]byte(`{"due_on":"2026-12-31T00:00:00Z"}`), &milestone); err != nil {
+		t.Fatal(err)
+	}
+	if milestone.DueDate != "2026-12-31T00:00:00Z" {
+		t.Fatalf("due date = %q", milestone.DueDate)
+	}
+}
+
 func TestCreateMilestone(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/repos/owner/repo/milestones" {

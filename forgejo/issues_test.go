@@ -169,6 +169,24 @@ func TestEditIssueRequestIncludesEmptyValues(t *testing.T) {
 	}
 }
 
+func TestEditIssueRequestUnsetDueDate(t *testing.T) {
+	body, err := json.Marshal(EditIssueRequest{UnsetDueDate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var request map[string]any
+	if err := json.Unmarshal(body, &request); err != nil {
+		t.Fatal(err)
+	}
+	if request["unset_due_date"] != true {
+		t.Fatalf("request = %#v", request)
+	}
+	if _, ok := request["due_date"]; ok {
+		t.Fatalf("due_date should be omitted: %s", body)
+	}
+}
+
 func TestAPIError(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"message":"not found"}`, http.StatusNotFound)

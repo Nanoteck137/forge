@@ -177,13 +177,18 @@ func CreateIssue(input CreateIssueInput) (*forgejo.Issue, error) {
 		body += "_Created by forge_"
 	}
 
+	dueDate, err := normalizeDueDate(input.DueDate)
+	if err != nil {
+		return nil, err
+	}
+
 	req := forgejo.CreateIssueRequest{
 		Title:     input.Title,
 		Body:      body,
 		Assignees: input.Assignees,
 		Milestone: milestoneID,
 		Labels:    labelIDs,
-		DueDate:   input.DueDate,
+		DueDate:   dueDate,
 	}
 
 	return client.CreateIssue(input.Owner, input.Repo, req)
@@ -324,10 +329,17 @@ func EditIssue(input EditIssueInput) (*forgejo.Issue, error) {
 	}
 
 	if input.DueDate != nil {
-		req.DueDate = input.DueDate
+		dueDate, err := normalizeDueDate(*input.DueDate)
+		if err != nil {
+			return nil, err
+		}
+		if dueDate == "" {
+			req.UnsetDueDate = true
+		} else {
+			req.DueDate = &dueDate
+		}
 	} else if input.ClearDueDate {
-		empty := ""
-		req.DueDate = &empty
+		req.UnsetDueDate = true
 	}
 
 	needsCurrent := input.SetAssignees == nil && (len(input.AddAssignees) > 0 || len(input.RemoveAssignees) > 0)
@@ -348,7 +360,7 @@ func EditIssue(input EditIssueInput) (*forgejo.Issue, error) {
 	}
 
 	hasPatch := req.Title != nil || req.Body != nil || req.State != nil ||
-		req.Milestone != nil || req.DueDate != nil || req.Assignees != nil
+		req.Milestone != nil || req.DueDate != nil || req.UnsetDueDate || req.Assignees != nil
 
 	labelChanged := input.SetLabels != nil || len(input.AddLabels) > 0 || len(input.RemoveLabels) > 0
 

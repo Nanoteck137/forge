@@ -117,9 +117,9 @@ type InitLabelsInput struct {
 }
 
 type InitLabelsResult struct {
-	Preset   string
-	Created  []forgejo.Label
-	Existing []string
+	Preset   string          `json:"preset"`
+	Created  []forgejo.Label `json:"created"`
+	Existing []string        `json:"existing"`
 }
 
 func InitLabels(input InitLabelsInput) (*InitLabelsResult, error) {
@@ -144,7 +144,11 @@ func InitLabels(input InitLabelsInput) (*InitLabelsResult, error) {
 		existing[label.Name] = true
 	}
 
-	result := &InitLabelsResult{Preset: preset}
+	result := &InitLabelsResult{
+		Preset:   preset,
+		Created:  []forgejo.Label{},
+		Existing: []string{},
+	}
 	for _, presetLabel := range labels {
 		if existing[presetLabel.Name] {
 			result.Existing = append(result.Existing, presetLabel.Name)

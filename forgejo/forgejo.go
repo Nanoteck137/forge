@@ -82,7 +82,7 @@ type Milestone struct {
 	Title        string `json:"title"`
 	Description  string `json:"description"`
 	State        string `json:"state"`
-	DueDate      string `json:"due_date"`
+	DueDate      string `json:"due_on"`
 	OpenIssues   int    `json:"open_issues"`
 	ClosedIssues int    `json:"closed_issues"`
 	Created      string `json:"created_at"`
@@ -304,12 +304,13 @@ func (c *Client) GetIssue(owner, repo string, number int) (*Issue, error) {
 }
 
 type EditIssueRequest struct {
-	Title     *string   `json:"title,omitempty"`
-	Body      *string   `json:"body,omitempty"`
-	State     *string   `json:"state,omitempty"`
-	Assignees *[]string `json:"assignees,omitempty"`
-	Milestone *int64    `json:"milestone,omitempty"`
-	DueDate   *string   `json:"due_date,omitempty"`
+	Title        *string   `json:"title,omitempty"`
+	Body         *string   `json:"body,omitempty"`
+	State        *string   `json:"state,omitempty"`
+	Assignees    *[]string `json:"assignees,omitempty"`
+	Milestone    *int64    `json:"milestone,omitempty"`
+	DueDate      *string   `json:"due_date,omitempty"`
+	UnsetDueDate bool      `json:"unset_due_date,omitempty"`
 }
 
 func (c *Client) EditIssue(owner, repo string, number int, req EditIssueRequest) (*Issue, error) {

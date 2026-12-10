@@ -9,7 +9,7 @@ import (
 type CreateMilestoneRequest struct {
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
-	DueDate     string `json:"due_date,omitempty"`
+	DueDate     string `json:"due_on,omitempty"`
 }
 
 func (c *Client) CreateMilestone(owner, repo string, req CreateMilestoneRequest) (*Milestone, error) {
@@ -46,7 +46,7 @@ func (c *Client) GetMilestone(owner, repo string, id int64) (*Milestone, error) 
 type EditMilestoneRequest struct {
 	Title       *string `json:"title,omitempty"`
 	Description *string `json:"description,omitempty"`
-	DueDate     *string `json:"due_date,omitempty"`
+	DueDate     *string `json:"due_on,omitempty"`
 	State       *string `json:"state,omitempty"`
 }
 

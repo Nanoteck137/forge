@@ -109,7 +109,6 @@ type SearchIssuesOptions struct {
 	Team            string
 	Query           string
 	Sort            string
-	Direction       string
 	Limit           int
 	Page            int
 }
@@ -160,9 +159,6 @@ func (c *Client) SearchIssues(opts SearchIssuesOptions) ([]Issue, error) {
 	}
 	if opts.Sort != "" {
 		params.Set("sort", opts.Sort)
-	}
-	if opts.Direction != "" {
-		params.Set("direction", opts.Direction)
 	}
 	if opts.Limit > 0 {
 		params.Set("limit", strconv.Itoa(opts.Limit))

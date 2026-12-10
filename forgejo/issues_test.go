@@ -83,6 +83,57 @@ func TestCreateIssueComment(t *testing.T) {
 	}
 }
 
+func TestListIssuesQuery(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/repos/owner/repo/issues" {
+			t.Fatalf("path = %s", r.URL.Path)
+		}
+
+		query := r.URL.Query()
+		checks := map[string]string{
+			"labels":       "bug,help wanted",
+			"assigned_by":  "alice",
+			"milestones":   "0.1.0",
+			"created_by":   "bob",
+			"mentioned_by": "carol",
+			"type":         "issues",
+			"sort":         "recentupdate",
+			"since":        "2026-01-01T00:00:00Z",
+			"before":       "2026-12-31T00:00:00Z",
+			"limit":        "10",
+			"page":         "2",
+		}
+		for key, want := range checks {
+			if got := query.Get(key); got != want {
+				t.Fatalf("%s = %q, want %q", key, got, want)
+			}
+		}
+
+		_ = json.NewEncoder(w).Encode([]Issue{{Number: 4, Title: "filtered"}})
+	})
+
+	issues, err := client.ListIssues("owner", "repo", ListIssuesOptions{
+		State:       "open",
+		Labels:      []string{"bug", "help wanted"},
+		Assignee:    "alice",
+		Milestone:   "0.1.0",
+		Type:        "issues",
+		Sort:        "recentupdate",
+		Since:       "2026-01-01T00:00:00Z",
+		Before:      "2026-12-31T00:00:00Z",
+		CreatedBy:   "bob",
+		MentionedBy: "carol",
+		Limit:       10,
+		Page:        2,
+	})
+	if err != nil {
+		t.Fatalf("ListIssues: %v", err)
+	}
+	if len(issues) != 1 || issues[0].Number != 4 {
+		t.Fatalf("unexpected issues: %#v", issues)
+	}
+}
+
 func TestSearchIssuesQuery(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/repos/issues/search" {
@@ -99,8 +150,7 @@ func TestSearchIssuesQuery(t *testing.T) {
 			"review_requested": "true",
 			"q":                "failure",
 			"type":             "issues",
-			"sort":             "updated",
-			"direction":        "desc",
+			"sort":             "recentupdate",
 			"since":            "2026-01-01T00:00:00Z",
 			"before":           "2026-12-31T00:00:00Z",
 			"owner":            "owner",
@@ -125,8 +175,7 @@ func TestSearchIssuesQuery(t *testing.T) {
 		ReviewRequested: true,
 		Query:           "failure",
 		Type:            "issues",
-		Sort:            "updated",
-		Direction:       "desc",
+		Sort:            "recentupdate",
 		Since:           "2026-01-01T00:00:00Z",
 		Before:          "2026-12-31T00:00:00Z",
 		Owner:           "owner",

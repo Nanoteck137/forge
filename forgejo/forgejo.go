@@ -163,13 +163,12 @@ func (c *Client) do(req *http.Request, v any) error {
 
 type ListIssuesOptions struct {
 	State       string
-	Labels      []int64
+	Labels      []string
 	Assignee    string
-	Milestone   int
+	Milestone   string
 	Type        string
 	Query       string
 	Sort        string
-	Direction   string
 	Since       string
 	Before      string
 	CreatedBy   string
@@ -212,17 +211,13 @@ func (c *Client) ListIssues(owner, repo string, opts ListIssuesOptions) ([]Issue
 		params.Set("state", opts.State)
 	}
 	if len(opts.Labels) > 0 {
-		strs := make([]string, len(opts.Labels))
-		for i, id := range opts.Labels {
-			strs[i] = strconv.FormatInt(id, 10)
-		}
-		params.Set("labels", strings.Join(strs, ","))
+		params.Set("labels", strings.Join(opts.Labels, ","))
 	}
 	if opts.Assignee != "" {
-		params.Set("assignee", opts.Assignee)
+		params.Set("assigned_by", opts.Assignee)
 	}
-	if opts.Milestone > 0 {
-		params.Set("milestone", strconv.Itoa(opts.Milestone))
+	if opts.Milestone != "" {
+		params.Set("milestones", opts.Milestone)
 	}
 	if opts.Type != "" {
 		params.Set("type", opts.Type)
@@ -232,9 +227,6 @@ func (c *Client) ListIssues(owner, repo string, opts ListIssuesOptions) ([]Issue
 	}
 	if opts.Sort != "" {
 		params.Set("sort", opts.Sort)
-	}
-	if opts.Direction != "" {
-		params.Set("direction", opts.Direction)
 	}
 	if opts.Since != "" {
 		params.Set("since", opts.Since)

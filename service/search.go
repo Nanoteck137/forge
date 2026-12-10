@@ -30,16 +30,11 @@ type SearchIssuesInput struct {
 func SearchIssues(input SearchIssuesInput) (*ListIssuesResult, error) {
 	client := forgejo.NewClient(input.Server, input.Token)
 
-	issueType := input.Type
-	if issueType == "" {
-		issueType = "issues"
-	}
-
 	issuesList, err := client.SearchIssues(forgejo.SearchIssuesOptions{
 		State:           input.State,
 		Labels:          input.Labels,
 		Milestone:       input.Milestone,
-		Type:            issueType,
+		Type:            normalizeIssueType(input.Type),
 		Since:           input.Since,
 		Before:          input.Before,
 		Assigned:        input.Assigned,
@@ -48,8 +43,7 @@ func SearchIssues(input SearchIssuesInput) (*ListIssuesResult, error) {
 		ReviewRequested: input.ReviewRequested,
 		Owner:           input.Owner,
 		Query:           input.Query,
-		Sort:            input.Sort,
-		Direction:       input.Direction,
+		Sort:            normalizeIssueSort(input.Sort, input.Direction),
 		Limit:           input.Limit,
 		Page:            input.Page,
 	})

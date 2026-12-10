@@ -38,34 +38,28 @@ type ListIssuesResult struct {
 func ListIssues(input ListIssuesInput) (*ListIssuesResult, error) {
 	client := forgejo.NewClient(input.Server, input.Token)
 
-	var labelIDs []int64
 	if len(input.Labels) > 0 {
-		var err error
-		labelIDs, err = client.ResolveLabels(input.Owner, input.Repo, input.Labels)
-		if err != nil {
+		if _, err := client.ResolveLabels(input.Owner, input.Repo, input.Labels); err != nil {
 			return nil, fmt.Errorf("resolving labels: %w", err)
 		}
 	}
 
-	milestoneID, err := client.ResolveMilestone(input.Owner, input.Repo, input.Milestone)
-	if err != nil {
-		return nil, fmt.Errorf("resolving milestone: %w", err)
+	if input.Milestone != "" {
+		if _, err := client.ResolveMilestoneID(input.Owner, input.Repo, input.Milestone); err != nil {
+			return nil, fmt.Errorf("resolving milestone: %w", err)
+		}
 	}
 
-	issueType := input.Type
-	if issueType == "" {
-		issueType = "issues"
-	}
+	issueType := normalizeIssueType(input.Type)
 
 	opts := forgejo.ListIssuesOptions{
 		State:       input.State,
-		Labels:      labelIDs,
+		Labels:      input.Labels,
 		Assignee:    input.Assignee,
-		Milestone:   milestoneID,
+		Milestone:   input.Milestone,
 		Type:        issueType,
 		Query:       input.Query,
-		Sort:        input.Sort,
-		Direction:   input.Direction,
+		Sort:        normalizeIssueSort(input.Sort, input.Direction),
 		Since:       input.Since,
 		Before:      input.Before,
 		CreatedBy:   input.Author,

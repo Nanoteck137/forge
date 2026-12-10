@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/nanoteck137/forge/forgejo"
 	"github.com/nanoteck137/forge/output"
 	"github.com/nanoteck137/forge/service"
 	"github.com/spf13/cobra"
@@ -12,15 +13,26 @@ import (
 var (
 	listState         string
 	listLabels        []string
+	listLabelMode     string
 	listExcludeLabels []string
 	listAssignee      string
+	listAuthor        string
+	listMentioned     string
 	listMilestone     string
 	listType          string
 	listQuery         string
 	listSort          string
 	listDirection     string
+	listSince         string
+	listBefore        string
 	listLimit         int
 	listPage          int
+
+	listAll         bool
+	listAllRepos    bool
+	listAssignedMe  bool
+	listCreatedMe   bool
+	listMentionedMe bool
 )
 
 var listCmd = &cobra.Command{
@@ -33,57 +45,114 @@ var listCmd = &cobra.Command{
 			return err
 		}
 
-		owner, repo, err := requireRepo(cfg)
-		if err != nil {
-			return err
+		var (
+			issues []forgejo.Issue
+			err    error
+		)
+
+		if listLabelMode != "" && listLabelMode != "and" && listLabelMode != "or" {
+			return output.Usagef("--label-mode must be \"and\" or \"or\"")
 		}
 
-		result, err := service.ListIssues(service.ListIssuesInput{
-			Server:        cfg.Server,
-			Token:         cfg.Token,
-			Owner:         owner,
-			Repo:          repo,
-			State:         listState,
-			Labels:        listLabels,
-			ExcludeLabels: listExcludeLabels,
-			Assignee:      listAssignee,
-			Milestone:     listMilestone,
-			Type:          listType,
-			Query:         listQuery,
-			Sort:          listSort,
-			Direction:     listDirection,
-			Limit:         listLimit,
-			Page:          listPage,
-		})
-		if err != nil {
-			return output.Wrap(err, "listing issues")
-		}
+		if listAllRepos {
+			if cmd.Flags().Changed("repo") {
+				return output.Usagef("--all-repos cannot be used with --repo")
+			}
+			if listAssignee != "" || listAuthor != "" || listMentioned != "" {
+				return output.Usagef("--all-repos supports --assigned-me, --created-me, and --mentioned-me instead of user filters")
+			}
 
-		issuesList := result.Issues
+			owner := ""
+			if cmd.Flags().Changed("owner") {
+				owner = cfg.Owner
+			}
+
+			input := service.SearchIssuesInput{
+				Server:        cfg.Server,
+				Token:         cfg.Token,
+				Owner:         owner,
+				State:         listState,
+				Labels:        listLabels,
+				LabelMode:     listLabelMode,
+				ExcludeLabels: listExcludeLabels,
+				Milestone:     listMilestone,
+				Type:          listType,
+				Since:         listSince,
+				Before:        listBefore,
+				Assigned:      listAssignedMe,
+				Created:       listCreatedMe,
+				Mentioned:     listMentionedMe,
+				Query:         listQuery,
+				Sort:          listSort,
+				Direction:     listDirection,
+				Limit:         listLimit,
+				Page:          listPage,
+			}
+
+			var result *service.ListIssuesResult
+			if listAll {
+				result, err = service.SearchAllIssues(input)
+			} else {
+				result, err = service.SearchIssues(input)
+			}
+			if err != nil {
+				return output.Wrap(err, "searching issues")
+			}
+			issues = result.Issues
+		} else {
+			owner, repo, err := requireRepo(cfg)
+			if err != nil {
+				return err
+			}
+
+			input := service.ListIssuesInput{
+				Server:        cfg.Server,
+				Token:         cfg.Token,
+				Owner:         owner,
+				Repo:          repo,
+				State:         listState,
+				Labels:        listLabels,
+				LabelMode:     listLabelMode,
+				ExcludeLabels: listExcludeLabels,
+				Assignee:      listAssignee,
+				Author:        listAuthor,
+				Mentioned:     listMentioned,
+				Milestone:     listMilestone,
+				Type:          listType,
+				Query:         listQuery,
+				Sort:          listSort,
+				Direction:     listDirection,
+				Since:         listSince,
+				Before:        listBefore,
+				Limit:         listLimit,
+				Page:          listPage,
+			}
+
+			var result *service.ListIssuesResult
+			if listAll {
+				result, err = service.ListAllIssues(input)
+			} else {
+				result, err = service.ListIssues(input)
+			}
+			if err != nil {
+				return output.Wrap(err, "listing issues")
+			}
+			issues = result.Issues
+		}
 
 		if cfg.JSON {
-			return output.WriteJSON(os.Stdout, issuesList)
+			if issues == nil {
+				issues = []forgejo.Issue{}
+			}
+			return output.WriteJSON(os.Stdout, issues)
 		}
 
-		if len(issuesList) == 0 {
+		if len(issues) == 0 {
 			fmt.Println("No issues found")
 			return nil
 		}
 
-		for _, issue := range issuesList {
-			labels := ""
-			for i, l := range issue.Labels {
-				if i > 0 {
-					labels += ", "
-				}
-				labels += l.Name
-			}
-			if labels != "" {
-				labels = "  [" + labels + "]"
-			}
-			fmt.Printf("#%-5d %-50s %s%s\n", issue.Number, issue.Title, issue.State, labels)
-		}
-
+		printIssueTable(issues, listAllRepos)
 		return nil
 	},
 }
@@ -91,15 +160,26 @@ var listCmd = &cobra.Command{
 func init() {
 	listCmd.Flags().StringVarP(&listState, "state", "s", "", "Filter by state (open, closed, all)")
 	listCmd.Flags().StringSliceVarP(&listLabels, "label", "l", nil, "Filter by labels (by name)")
+	listCmd.Flags().StringVar(&listLabelMode, "label-mode", "", "Combine labels with \"and\" or \"or\"")
 	listCmd.Flags().StringSliceVar(&listExcludeLabels, "exclude-label", nil, "Exclude issues with these labels")
 	listCmd.Flags().StringVar(&listAssignee, "assignee", "", "Filter by assignee")
+	listCmd.Flags().StringVar(&listAuthor, "author", "", "Filter by author")
+	listCmd.Flags().StringVar(&listMentioned, "mentioned", "", "Filter by mentioned user")
 	listCmd.Flags().StringVarP(&listMilestone, "milestone", "m", "", "Filter by milestone (by name)")
 	listCmd.Flags().StringVar(&listType, "type", "", "Filter by type (issues, pulls, all)")
 	listCmd.Flags().StringVarP(&listQuery, "query", "q", "", "Search title and body")
 	listCmd.Flags().StringVar(&listSort, "sort", "", "Sort by created, updated, comments, or due")
 	listCmd.Flags().StringVar(&listDirection, "direction", "", "Sort direction (asc, desc)")
+	listCmd.Flags().StringVar(&listSince, "since", "", "Only issues updated after this time")
+	listCmd.Flags().StringVar(&listBefore, "before", "", "Only issues updated before this time")
 	listCmd.Flags().IntVar(&listLimit, "limit", 0, "Maximum number of issues")
 	listCmd.Flags().IntVar(&listPage, "page", 0, "Page number")
+
+	listCmd.Flags().BoolVar(&listAll, "all", false, "Fetch all pages")
+	listCmd.Flags().BoolVar(&listAllRepos, "all-repos", false, "Search across accessible repositories")
+	listCmd.Flags().BoolVar(&listAssignedMe, "assigned-me", false, "Only issues assigned to the current user (--all-repos)")
+	listCmd.Flags().BoolVar(&listCreatedMe, "created-me", false, "Only issues created by the current user (--all-repos)")
+	listCmd.Flags().BoolVar(&listMentionedMe, "mentioned-me", false, "Only issues mentioning the current user (--all-repos)")
 
 	issuesCmd.AddCommand(listCmd)
 }

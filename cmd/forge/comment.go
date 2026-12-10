@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/nanoteck137/forge/forgejo"
 	"github.com/nanoteck137/forge/output"
 	"github.com/nanoteck137/forge/service"
 	"github.com/spf13/cobra"
@@ -100,6 +101,9 @@ var commentsCmd = &cobra.Command{
 		}
 
 		if cfg.JSON {
+			if comments == nil {
+				comments = []forgejo.Comment{}
+			}
 			return output.WriteJSON(os.Stdout, comments)
 		}
 

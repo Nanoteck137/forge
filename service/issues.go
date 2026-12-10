@@ -14,8 +14,11 @@ type ListIssuesInput struct {
 	Repo          string
 	State         string
 	Labels        []string
+	LabelMode     string
 	ExcludeLabels []string
 	Assignee      string
+	Author        string
+	Mentioned     string
 	Milestone     string
 	Type          string
 	Query         string
@@ -28,7 +31,8 @@ type ListIssuesInput struct {
 }
 
 type ListIssuesResult struct {
-	Issues []forgejo.Issue
+	Issues   []forgejo.Issue
+	RawCount int
 }
 
 func ListIssues(input ListIssuesInput) (*ListIssuesResult, error) {
@@ -54,24 +58,29 @@ func ListIssues(input ListIssuesInput) (*ListIssuesResult, error) {
 	}
 
 	opts := forgejo.ListIssuesOptions{
-		State:     input.State,
-		Labels:    labelIDs,
-		Assignee:  input.Assignee,
-		Milestone: milestoneID,
-		Type:      issueType,
-		Query:     input.Query,
-		Sort:      input.Sort,
-		Direction: input.Direction,
-		Since:     input.Since,
-		Before:    input.Before,
-		Limit:     input.Limit,
-		Page:      input.Page,
+		State:       input.State,
+		Labels:      labelIDs,
+		Assignee:    input.Assignee,
+		Milestone:   milestoneID,
+		Type:        issueType,
+		Query:       input.Query,
+		Sort:        input.Sort,
+		Direction:   input.Direction,
+		Since:       input.Since,
+		Before:      input.Before,
+		CreatedBy:   input.Author,
+		MentionedBy: input.Mentioned,
+		Limit:       input.Limit,
+		Page:        input.Page,
 	}
 
 	issuesList, err := client.ListIssues(input.Owner, input.Repo, opts)
 	if err != nil {
 		return nil, err
 	}
+
+	rawCount := len(issuesList)
+	issuesList = filterIssuesByLabels(issuesList, input.Labels, input.LabelMode)
 
 	if len(input.ExcludeLabels) > 0 {
 		exclude := make(map[string]bool, len(input.ExcludeLabels))
@@ -95,7 +104,42 @@ func ListIssues(input ListIssuesInput) (*ListIssuesResult, error) {
 		issuesList = filtered
 	}
 
-	return &ListIssuesResult{Issues: issuesList}, nil
+	return &ListIssuesResult{Issues: issuesList, RawCount: rawCount}, nil
+}
+
+func ListAllIssues(input ListIssuesInput) (*ListIssuesResult, error) {
+	const pageSize = 50
+
+	max := input.Limit
+	page := input.Page
+	if page < 1 {
+		page = 1
+	}
+
+	var all []forgejo.Issue
+	for {
+		pageInput := input
+		pageInput.Page = page
+		pageInput.Limit = pageSize
+
+		result, err := ListIssues(pageInput)
+		if err != nil {
+			return nil, err
+		}
+
+		all = append(all, result.Issues...)
+		if max > 0 && len(all) >= max {
+			all = all[:max]
+			break
+		}
+		if result.RawCount < pageSize {
+			break
+		}
+
+		page++
+	}
+
+	return &ListIssuesResult{Issues: all}, nil
 }
 
 type CreateIssueInput struct {
@@ -308,6 +352,52 @@ func EditIssue(input EditIssueInput) (*forgejo.Issue, error) {
 	}
 
 	return issue, nil
+}
+
+func filterIssuesByLabels(issues []forgejo.Issue, labels []string, mode string) []forgejo.Issue {
+	if len(labels) == 0 || mode == "" {
+		return issues
+	}
+
+	required := make(map[string]bool, len(labels))
+	for _, label := range labels {
+		required[label] = true
+	}
+
+	filtered := make([]forgejo.Issue, 0, len(issues))
+	for _, issue := range issues {
+		present := make(map[string]bool, len(issue.Labels))
+		for _, label := range issue.Labels {
+			present[label.Name] = true
+		}
+
+		keep := false
+		switch mode {
+		case "and":
+			keep = true
+			for label := range required {
+				if !present[label] {
+					keep = false
+					break
+				}
+			}
+		case "or":
+			for label := range required {
+				if present[label] {
+					keep = true
+					break
+				}
+			}
+		default:
+			return issues
+		}
+
+		if keep {
+			filtered = append(filtered, issue)
+		}
+	}
+
+	return filtered
 }
 
 func mergeAssignees(current []forgejo.User, add, remove []string) []string {

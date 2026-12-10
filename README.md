@@ -27,6 +27,11 @@ A CLI tool for interacting with Forgejo instances from the terminal.
 - [x] `forge issue comments <ref>` - List comments on an issue
 - [x] `forge issue close <ref>` - Close an issue, optionally with a comment
 - [x] `forge issue reopen <ref>` - Reopen an issue, optionally with a comment
+- [x] `forge issue assign/unassign <ref> <user>...` - Manage assignees
+- [x] `forge issue dependency add/remove/list` - Manage issue dependencies
+- [x] `forge issue pin/unpin <ref>` - Pin or unpin an issue
+- [x] `forge issue subscribe/unsubscribe <ref>` - Manage issue subscriptions
+- [x] `forge issue list --all-repos` - Search across repositories
 - [x] `forge issues ...` and `forge i ...` - Aliases for the `issue` namespace
 
 ### Pull Requests
@@ -39,17 +44,19 @@ A CLI tool for interacting with Forgejo instances from the terminal.
 - [ ] `forge pr diff <number>` - View PR diff
 
 ### Labels
-- [ ] `forge label list` - List labels in a repository
-- [ ] `forge label create` - Create a new label
-- [ ] `forge label delete <name>` - Delete a label
-- [ ] `forge label edit <name>` - Edit a label
+- [x] `forge label list` - List labels in a repository
+- [x] `forge label create` - Create a new label
+- [x] `forge label edit <name>` - Edit a label
+- [x] `forge label delete <name>` - Delete a label
+- [x] `forge label init --preset watchbook` - Create the standard label set
 
 ### Milestones
-- [ ] `forge milestone list` - List milestones
-- [ ] `forge milestone view <title>` - View milestone details
-- [ ] `forge milestone create` - Create a new milestone
-- [ ] `forge milestone close <title>` - Close a milestone
-- [ ] `forge milestone delete <title>` - Delete a milestone
+- [x] `forge milestone list` - List milestones
+- [x] `forge milestone view <title>` - View milestone details
+- [x] `forge milestone create` - Create a new milestone
+- [x] `forge milestone edit <title>` - Edit a milestone
+- [x] `forge milestone close <title>` - Close a milestone
+- [x] `forge milestone delete <title>` - Delete a milestone
 
 ### Releases
 - [ ] `forge release list` - List releases

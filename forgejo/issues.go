@@ -315,3 +315,90 @@ func (c *Client) DeleteLabel(owner, repo string, labelID int64) error {
 
 	return c.do(httpReq, nil)
 }
+
+type IssueDependencyRequest struct {
+	Index int64  `json:"index"`
+	Owner string `json:"owner,omitempty"`
+	Repo  string `json:"repo,omitempty"`
+}
+
+func (c *Client) ListIssueDependencies(owner, repo string, number int) ([]Issue, error) {
+	httpReq, err := c.newRequest("GET", fmt.Sprintf("/repos/%s/%s/issues/%d/dependencies", owner, repo, number), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var issues []Issue
+	if err := c.do(httpReq, &issues); err != nil {
+		return nil, err
+	}
+	return issues, nil
+}
+
+func (c *Client) AddIssueDependency(owner, repo string, number int, req IssueDependencyRequest) (*Issue, error) {
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("marshaling request: %w", err)
+	}
+
+	httpReq, err := c.newRequest("POST", fmt.Sprintf("/repos/%s/%s/issues/%d/dependencies", owner, repo, number), bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+
+	var issue Issue
+	if err := c.do(httpReq, &issue); err != nil {
+		return nil, err
+	}
+	return &issue, nil
+}
+
+func (c *Client) RemoveIssueDependency(owner, repo string, number int, req IssueDependencyRequest) error {
+	body, err := json.Marshal(req)
+	if err != nil {
+		return fmt.Errorf("marshaling request: %w", err)
+	}
+
+	httpReq, err := c.newRequest("DELETE", fmt.Sprintf("/repos/%s/%s/issues/%d/dependencies", owner, repo, number), bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+
+	return c.do(httpReq, nil)
+}
+
+func (c *Client) PinIssue(owner, repo string, number int) error {
+	httpReq, err := c.newRequest("POST", fmt.Sprintf("/repos/%s/%s/issues/%d/pin", owner, repo, number), nil)
+	if err != nil {
+		return err
+	}
+
+	return c.do(httpReq, nil)
+}
+
+func (c *Client) UnpinIssue(owner, repo string, number int) error {
+	httpReq, err := c.newRequest("DELETE", fmt.Sprintf("/repos/%s/%s/issues/%d/pin", owner, repo, number), nil)
+	if err != nil {
+		return err
+	}
+
+	return c.do(httpReq, nil)
+}
+
+func (c *Client) SubscribeIssue(owner, repo string, number int, user string) error {
+	httpReq, err := c.newRequest("PUT", fmt.Sprintf("/repos/%s/%s/issues/%d/subscriptions/%s", owner, repo, number, url.PathEscape(user)), nil)
+	if err != nil {
+		return err
+	}
+
+	return c.do(httpReq, nil)
+}
+
+func (c *Client) UnsubscribeIssue(owner, repo string, number int, user string) error {
+	httpReq, err := c.newRequest("DELETE", fmt.Sprintf("/repos/%s/%s/issues/%d/subscriptions/%s", owner, repo, number, url.PathEscape(user)), nil)
+	if err != nil {
+		return err
+	}
+
+	return c.do(httpReq, nil)
+}

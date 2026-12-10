@@ -91,13 +91,21 @@ func TestSearchIssuesQuery(t *testing.T) {
 
 		query := r.URL.Query()
 		checks := map[string]string{
-			"state":    "open",
-			"labels":   "bug,help wanted",
-			"assigned": "true",
-			"q":        "failure",
-			"type":     "issues",
-			"limit":    "10",
-			"page":     "3",
+			"state":            "open",
+			"labels":           "bug,help wanted",
+			"assigned":         "true",
+			"created":          "true",
+			"mentioned":        "true",
+			"review_requested": "true",
+			"q":                "failure",
+			"type":             "issues",
+			"sort":             "updated",
+			"direction":        "desc",
+			"since":            "2026-01-01T00:00:00Z",
+			"before":           "2026-12-31T00:00:00Z",
+			"owner":            "owner",
+			"limit":            "10",
+			"page":             "3",
 		}
 		for key, want := range checks {
 			if got := query.Get(key); got != want {
@@ -109,13 +117,21 @@ func TestSearchIssuesQuery(t *testing.T) {
 	})
 
 	issues, err := client.SearchIssues(SearchIssuesOptions{
-		State:    "open",
-		Labels:   []string{"bug", "help wanted"},
-		Assigned: true,
-		Query:    "failure",
-		Type:     "issues",
-		Limit:    10,
-		Page:     3,
+		State:           "open",
+		Labels:          []string{"bug", "help wanted"},
+		Assigned:        true,
+		Created:         true,
+		Mentioned:       true,
+		ReviewRequested: true,
+		Query:           "failure",
+		Type:            "issues",
+		Sort:            "updated",
+		Direction:       "desc",
+		Since:           "2026-01-01T00:00:00Z",
+		Before:          "2026-12-31T00:00:00Z",
+		Owner:           "owner",
+		Limit:           10,
+		Page:            3,
 	})
 	if err != nil {
 		t.Fatalf("SearchIssues: %v", err)

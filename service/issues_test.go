@@ -63,6 +63,73 @@ func TestCreateIssueSignIsOptional(t *testing.T) {
 	}
 }
 
+func TestFilterIssuesByLabels(t *testing.T) {
+	issues := []forgejo.Issue{
+		{Number: 1, Labels: []forgejo.Label{{Name: "bug"}, {Name: "backend"}}},
+		{Number: 2, Labels: []forgejo.Label{{Name: "bug"}}},
+		{Number: 3, Labels: []forgejo.Label{{Name: "frontend"}}},
+	}
+
+	and := filterIssuesByLabels(issues, []string{"bug", "backend"}, "and")
+	if len(and) != 1 || and[0].Number != 1 {
+		t.Fatalf("and filter = %#v", and)
+	}
+
+	or := filterIssuesByLabels(issues, []string{"bug", "frontend"}, "or")
+	if len(or) != 3 {
+		t.Fatalf("or filter = %#v", or)
+	}
+
+	if got := filterIssuesByLabels(issues, []string{"bug"}, ""); len(got) != 3 {
+		t.Fatalf("empty mode should not filter: %#v", got)
+	}
+}
+
+func TestListAllIssuesContinuesAfterExcludedPage(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/repos/owner/repo/issues" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+
+		page := r.URL.Query().Get("page")
+		if r.URL.Query().Get("limit") != "50" {
+			t.Fatalf("limit = %q", r.URL.Query().Get("limit"))
+		}
+
+		switch page {
+		case "1":
+			issues := make([]forgejo.Issue, 0, 50)
+			for i := 1; i <= 50; i++ {
+				issues = append(issues, forgejo.Issue{
+					Number: i,
+					Labels: []forgejo.Label{{Name: "skip"}},
+				})
+			}
+			_ = json.NewEncoder(w).Encode(issues)
+		case "2":
+			_ = json.NewEncoder(w).Encode([]forgejo.Issue{
+				{Number: 51, Labels: []forgejo.Label{{Name: "keep"}}},
+			})
+		default:
+			t.Fatalf("unexpected page: %q", page)
+		}
+	}))
+	defer server.Close()
+
+	result, err := ListAllIssues(ListIssuesInput{
+		Server:        server.URL,
+		Owner:         "owner",
+		Repo:          "repo",
+		ExcludeLabels: []string{"skip"},
+	})
+	if err != nil {
+		t.Fatalf("ListAllIssues: %v", err)
+	}
+	if len(result.Issues) != 1 || result.Issues[0].Number != 51 {
+		t.Fatalf("unexpected issues: %#v", result.Issues)
+	}
+}
+
 func TestEditIssueUpdatesFieldsLabelsAndAssignees(t *testing.T) {
 	var patched map[string]any
 	var addedLabels []int64

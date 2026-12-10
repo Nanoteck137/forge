@@ -1,6 +1,6 @@
 # Issue handling: design and implementation plan
 
-Status: Phase 1 implemented
+Status: Phase 2 implemented
 Last updated: 2026-12-10
 
 ## Summary
@@ -37,9 +37,18 @@ Phase 1 is implemented:
 - [x] Removed body unescaping; the `Created by forge` footer is opt-in
 - [x] Client, service, reference parsing, output, and command tests
 
-Not yet implemented: label and milestone command namespaces, cross-repo list
-search, agent commands (`next`, `claim`, `context`), import/export, and the
-markdown migration helper.
+Phase 2 is implemented:
+
+- [x] `label` and `milestone` command namespaces
+- [x] Cross-repo issue search with `--all-repos`
+- [x] Full list filters, pagination with `--all`, and PR exclusion
+- [x] `assign`, `unassign`, `dependency`, `pin`, `unpin`, `subscribe`, and
+  `unsubscribe`
+- [x] `label init --preset watchbook`
+- [x] Aligned issue tables and repository-aware cross-repo output
+
+Not yet implemented: agent commands (`next`, `claim`, `context`), import/export,
+and the markdown migration helper.
 
 ## Goals
 

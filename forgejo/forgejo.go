@@ -162,18 +162,20 @@ func (c *Client) do(req *http.Request, v any) error {
 }
 
 type ListIssuesOptions struct {
-	State     string
-	Labels    []int64
-	Assignee  string
-	Milestone int
-	Type      string
-	Query     string
-	Sort      string
-	Direction string
-	Since     string
-	Before    string
-	Limit     int
-	Page      int
+	State       string
+	Labels      []int64
+	Assignee    string
+	Milestone   int
+	Type        string
+	Query       string
+	Sort        string
+	Direction   string
+	Since       string
+	Before      string
+	CreatedBy   string
+	MentionedBy string
+	Limit       int
+	Page        int
 }
 
 func (c *Client) GetCurrentUser() (*User, error) {
@@ -239,6 +241,12 @@ func (c *Client) ListIssues(owner, repo string, opts ListIssuesOptions) ([]Issue
 	}
 	if opts.Before != "" {
 		params.Set("before", opts.Before)
+	}
+	if opts.CreatedBy != "" {
+		params.Set("created_by", opts.CreatedBy)
+	}
+	if opts.MentionedBy != "" {
+		params.Set("mentioned_by", opts.MentionedBy)
 	}
 	if opts.Limit > 0 {
 		params.Set("limit", strconv.Itoa(opts.Limit))
@@ -336,7 +344,21 @@ func (c *Client) ListLabels(owner, repo string) ([]Label, error) {
 }
 
 func (c *Client) ListMilestones(owner, repo string) ([]Milestone, error) {
-	httpReq, err := c.newRequest("GET", fmt.Sprintf("/repos/%s/%s/milestones", owner, repo), nil)
+	return c.ListMilestonesWithState(owner, repo, "")
+}
+
+func (c *Client) ListMilestonesWithState(owner, repo, state string) ([]Milestone, error) {
+	params := url.Values{}
+	if state != "" {
+		params.Set("state", state)
+	}
+
+	path := fmt.Sprintf("/repos/%s/%s/milestones", owner, repo)
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpReq, err := c.newRequest("GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -374,22 +396,30 @@ func (c *Client) ResolveLabels(owner, repo string, names []string) ([]int64, err
 	return ids, nil
 }
 
-func (c *Client) ResolveMilestone(owner, repo, name string) (int, error) {
+func (c *Client) ResolveMilestoneID(owner, repo, name string) (int64, error) {
 	if name == "" {
 		return 0, nil
 	}
 
-	milestones, err := c.ListMilestones(owner, repo)
+	milestones, err := c.ListMilestonesWithState(owner, repo, "all")
 	if err != nil {
 		return 0, fmt.Errorf("fetching milestones: %w", err)
 	}
 
 	for _, m := range milestones {
 		if m.Title == name {
-			return int(m.ID), nil
+			return m.ID, nil
 		}
 	}
 	return 0, fmt.Errorf("milestone not found: %q", name)
+}
+
+func (c *Client) ResolveMilestone(owner, repo, name string) (int, error) {
+	id, err := c.ResolveMilestoneID(owner, repo, name)
+	if err != nil {
+		return 0, err
+	}
+	return int(id), nil
 }
 
 // Repository methods

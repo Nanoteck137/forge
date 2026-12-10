@@ -1,10 +1,16 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
+	"text/tabwriter"
 	"time"
+
+	"github.com/nanoteck137/forge/forgejo"
+	"github.com/nanoteck137/forge/output"
 )
 
 func toJSON(v any) string {
@@ -21,6 +27,73 @@ func printTable(headers ...string) {
 
 func printRow(vals ...string) {
 	fmt.Println(strings.Join(vals, "\t"))
+}
+
+func printIssueTable(issues []forgejo.Issue, showRepo bool) {
+	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+
+	if showRepo {
+		fmt.Fprintln(writer, "ISSUE\tREPO\tSTATE\tTITLE\tLABELS\tASSIGNEES\tMILESTONE\tUPDATED")
+	} else {
+		fmt.Fprintln(writer, "ISSUE\tSTATE\tTITLE\tLABELS\tASSIGNEES\tMILESTONE\tUPDATED")
+	}
+
+	for _, issue := range issues {
+		labels := make([]string, 0, len(issue.Labels))
+		for _, label := range issue.Labels {
+			labels = append(labels, label.Name)
+		}
+
+		assignees := make([]string, 0, len(issue.Assignees))
+		for _, assignee := range issue.Assignees {
+			assignees = append(assignees, assignee.Login)
+		}
+
+		milestone := ""
+		if issue.Milestone != nil {
+			milestone = issue.Milestone.Title
+		}
+
+		ref := fmt.Sprintf("#%d", issue.Number)
+		if showRepo {
+			repo := ""
+			if issue.Repository != nil {
+				repo = issue.Repository.FullName
+			}
+			fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				ref, repo, issue.State, issue.Title,
+				strings.Join(labels, ", "), strings.Join(assignees, ", "),
+				milestone, formatTime(issue.Updated))
+			continue
+		}
+
+		fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+			ref, issue.State, issue.Title,
+			strings.Join(labels, ", "), strings.Join(assignees, ", "),
+			milestone, formatTime(issue.Updated))
+	}
+
+	_ = writer.Flush()
+}
+
+func confirmAction(yes bool, prompt string) error {
+	if yes {
+		return nil
+	}
+
+	if jsonFlag || isStdinPiped() {
+		return output.Usagef("%s; use --yes in non-interactive mode", prompt)
+	}
+
+	fmt.Printf("%s [y/N]: ", prompt)
+	scanner := bufio.NewScanner(os.Stdin)
+	scanner.Scan()
+	answer := strings.ToLower(strings.TrimSpace(scanner.Text()))
+	if answer != "y" && answer != "yes" {
+		return output.Usagef("aborted")
+	}
+
+	return nil
 }
 
 func formatTime(s string) string {

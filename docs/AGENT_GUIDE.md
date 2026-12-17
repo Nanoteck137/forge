@@ -17,117 +17,123 @@ target document uses a different structure.
 <!-- forge-agent-guide:start -->
 ## Project work tracking with forge
 
-Use `forge` issues for actionable work, priorities, decisions, progress, and
-agent claims. Keep long-form design notes in `docs/*.md`; link them from issues
-with `See docs/FEATURE.md` and update the document when the design changes.
-Do not duplicate a full design document in an issue body.
+`forge` issues are the source of truth for actionable work: tasks, bugs,
+priorities, decisions, progress, and agent claims. Long-form design notes,
+architecture, examples, and open questions stay in `docs/*.md`. Link the design
+document from the issue (`See docs/FEATURE.md`), update the document when the
+design changes, and record the decision in an issue comment. Do not duplicate a
+full design document in an issue body.
 
-### Agent rules
+### Rules
 
-- Prefer machine-readable output: `--json` for single objects, `--jsonl` for
-  lists.
-- Never rely on prompts or editors. Pass multi-line content with
-  `--body-file` or stdin.
+- Use `--json` for objects and `--jsonl` for lists; human tables are optional.
+- Never rely on prompts or editors. Use `--body-file` or stdin for content.
 - Use `--dry-run` before risky mutations.
-- Claim an issue before starting work, and release it if you stop:
-  `forge issue claim <ref> --json` and `forge issue release <ref> --json`.
-- Issue references may be `123`, `#123`, `owner/repo#123`, or an issue URL.
-- Resolve the repository from the git remote by default. Pass
-  `--repo [owner/]repo` or set `FORGE_REPO` when needed.
-- Check exit codes: `0` success, `2` usage, `3` auth, `4` not found, `5`
-  conflict.
+- Reference issues as `123`, `#123`, `owner/repo#123`, or an issue URL.
+- Resolve the repository from the git remote; pass `--repo [owner/]repo` or set
+  `FORGE_REPO` when outside the repo.
+- Claim before starting; release if you abort; close with a summary when done.
+- With `--json`, errors are JSON on stderr:
+  `{"error":{"message":"...","code":"not_found","status":404}}`
+- Exit codes: `0` success, `1` general, `2` usage, `3` auth, `4` not found,
+  `5` conflict.
 
-### Typical loop
+### Find and read work
 
-1. Discover work:
+```sh
+forge issue next --json                  # current repo
+forge issue next --all-repos --json      # across repos
+forge issue list --state open --label agent/ready --json
+forge issue list --all-repos --assigned-me --jsonl
+forge issue list --all-repos --created-me --quiet
+forge issue context <ref> --json         # issue + comments + deps + repo + user
+forge issue view <ref> --json --comments
+```
 
-   ```sh
-   forge issue next --json
-   forge issue next --all-repos --json
-   forge issue list --all-repos --assigned-me --jsonl
-   ```
+Read linked `docs/*.md` files before changing design-heavy areas. Useful list
+filters include `--label`, `--exclude-label`, `--milestone`, `--assignee`,
+`--author`, `--query`, `--all`, and `--quiet`. `--all-repos` cannot be combined
+with an explicit `--repo`.
 
-   Omit `--all-repos` to stay in the current repository and use `--all-repos`
-   when searching across repositories.
+### Claim, report, and finish
 
-2. Read context and the linked design document:
+```sh
+forge issue claim <ref> --json
+forge issue comment <ref> --body-file notes.md --json
+forge issue release <ref> --json          # if stopping without closing
+forge issue close <ref> --comment "Implemented in <commit>" --json
+forge issue reopen <ref> --comment "Follow-up" --json
+```
 
-   ```sh
-   forge issue context <ref> --json
-   ```
+`claim` fails with exit `5` if another user is assigned; use `--force` only
+when intentionally taking over. `claim` and `release` accept `--comment` /
+`--body-file`. `--dry-run` previews these mutations.
 
-   Read each linked `docs/*.md` file before changing a design-heavy area.
+### Create and edit
 
-3. Claim the issue:
+```sh
+forge issue create \
+  --title "..." --body-file issue.md \
+  --label area/backend --milestone 0.1.0 \
+  --dedupe-key "unique-key" --json
 
-   ```sh
-   forge issue claim <ref> --json
-   ```
+forge issue edit <ref> \
+  --add-label area/backend --remove-label priority/low \
+  --body-file issue.md --milestone 0.1.0 --state open --json
+```
 
-4. Report progress or decisions:
+`create` supports `--assignee`, `--due-date YYYY-MM-DD`, `--dry-run`, and
+`--dedupe-key` for idempotent retries. `edit` also supports `--title`,
+`--set-label`, `--clear-milestone`, `--add-assignee`, `--remove-assignee`,
+`--due-date`, and `--clear-due-date`.
 
-   ```sh
-   forge issue comment <ref> --body-file notes.md --json
-   ```
+Keep an issue body short:
 
-5. Finish with a summary:
+```markdown
+## Summary
+Short description of the work.
 
-   ```sh
-   forge issue close <ref> --comment "Implemented in <commit>" --json
-   ```
+## Design
+See `docs/FEATURE.md`.
 
-### Creating and updating work
+## Tasks
+- [ ] First step
+- [ ] Second step
 
-- Create idempotently:
+## Open questions
+- [ ] Decision still needed
 
-  ```sh
-  forge issue create --title "..." --body-file issue.md --dedupe-key "..." --json
-  ```
+## Acceptance criteria
+- [ ] Behavior is implemented
+- [ ] Linked design document is updated
+```
 
-- Keep the issue body short and link the design document:
+### Markdown round-trip
 
-  ```markdown
-  ## Summary
-  Short description of the work.
+```sh
+forge issue export <ref> -o docs/FEATURE.md
+forge issue import docs/FEATURE.md --update --json
+```
 
-  ## Design
-  See `docs/FEATURE.md`.
+Exported frontmatter includes `title`, `labels`, `milestone`, `assignees`,
+`state`, `due_date`, `forge_repo`, and `forge_issue`. `import` creates a new
+issue unless `--update` is given; `--dedupe-key` makes creation idempotent.
+Use `export --comments` for archival snapshots, not round-trip updates.
 
-  ## Tasks
-  - [ ] First step
-  - [ ] Second step
+### Labels, milestones, and dependencies
 
-  ## Acceptance criteria
-  - [ ] Behavior is implemented
-  - [ ] Linked design document is updated
-  ```
+```sh
+forge label init --preset watchbook        # idempotent standard label set
+forge label list --json
+forge milestone list --state all --json
+forge milestone create --title "0.1.0" --due-date 2026-12-31
+forge issue dependency add <ref> <dep-ref> # <ref> depends on <dep-ref>
+forge issue dependency list <ref>
+```
 
-- Edit: `forge issue edit <ref> --add-label area/backend --body-file issue.md --json`
-- Round-trip markdown with frontmatter:
-
-  ```sh
-  forge issue export <ref> -o docs/FEATURE.md
-  forge issue import docs/FEATURE.md --update --json
-  ```
-
-  Use `export --comments` for archival snapshots, not round-trip updates.
-
-- Labels and milestones:
-
-  ```sh
-  forge label init --preset watchbook
-  forge milestone create --title "0.1.0" --due-date 2026-12-31
-  ```
-
-### Hybrid workflow summary
-
-- Issues track tasks, bugs, priorities, decisions, progress, and agent claims.
-- `docs/*.md` tracks design notes, architecture, examples, tables, and open
-  questions.
-- Link the document from the issue; update the document when a decision
-  changes the design; record the decision in an issue comment.
-- Use labels for type, area, priority, status, and agent readiness; milestones
-  for releases; dependencies for ordering.
+Labels convey type, area, priority, status, and agent readiness; milestones
+group releases; dependencies encode ordering. Delete commands need `--yes` in
+non-interactive use.
 <!-- forge-agent-guide:end -->
 
 ## Full reference

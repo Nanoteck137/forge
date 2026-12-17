@@ -22,7 +22,9 @@ priorities, decisions, progress, and agent claims. Long-form design notes,
 architecture, examples, and open questions stay in `docs/*.md`. Link the design
 document from the issue (`See docs/FEATURE.md`), update the document when the
 design changes, and record the decision in an issue comment. Do not duplicate a
-full design document in an issue body.
+full design document in an issue body. If a legacy `TODO.md` exists, migrate
+actionable items into issues and move or link long-form design notes into
+`docs/*.md`.
 
 ### Rules
 
@@ -119,6 +121,29 @@ Exported frontmatter includes `title`, `labels`, `milestone`, `assignees`,
 `state`, `due_date`, `forge_repo`, and `forge_issue`. `import` creates a new
 issue unless `--update` is given; `--dedupe-key` makes creation idempotent.
 Use `export --comments` for archival snapshots, not round-trip updates.
+
+### Repo conventions
+
+These conventions assume the shared Go/web repository layout; verify available
+recipes with `just --list`.
+
+- After changing API handlers, routes, request/response types, or anything that
+  affects the HTTP API, run `just gen`. Read `cmd/internal/main.go` to see what
+  generation does; it writes `misc/pyrin.json`, the TypeScript client under
+  `web/src/lib/api/`, and Go client(s) under `cmd/*/api/`. Do not edit generated
+  files manually; commit regenerated files with the API change.
+- Add new numbered SQL migrations under `database/migrations/`; do not edit
+  applied migrations.
+- Read `docs/ARCHITECTURE.md` and the relevant `docs/*.md` before changing
+  behavior.
+- For local development, `just` runs the backend and `just web` runs the
+  frontend.
+- Check work with `just test`, `just web-check`, `just web-build`, and
+  `just test-build`; for Go-only checks use `go build ./...`, `go vet ./...`,
+  and `go test ./...`.
+- Treat `just clean` as destructive to local state (`work/`, `tmp/`,
+  `result/`). Use `config.example.toml` as the config reference; never commit
+  `config.toml` or secrets.
 
 ### Labels, milestones, and dependencies
 

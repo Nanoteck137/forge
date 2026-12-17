@@ -134,13 +134,12 @@ recipes with `just --list`.
   files manually; commit regenerated files with the API change.
 - Add new numbered SQL migrations under `database/migrations/`; do not edit
   applied migrations.
-- Read `docs/ARCHITECTURE.md` and the relevant `docs/*.md` before changing
-  behavior.
 - For local development, `just` runs the backend and `just web` runs the
   frontend.
 - Check work with `just test`, `just web-check`, `just web-build`, and
-  `just test-build`; for Go-only checks use `go build ./...`, `go vet ./...`,
-  and `go test ./...`.
+  `go build ./...`, `go vet ./...`, `go test ./...`. `go test ./...` covers all
+  packages, including those outside `just test`.
+- Never run `nix build` or `just test-build`.
 - Treat `just clean` as destructive to local state (`work/`, `tmp/`,
   `result/`). Use `config.example.toml` as the config reference; never commit
   `config.toml` or secrets.

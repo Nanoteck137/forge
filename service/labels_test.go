@@ -10,7 +10,7 @@ import (
 )
 
 func TestInitLabelsCreatesMissingAndSkipsExisting(t *testing.T) {
-	preset, err := LabelPresets("watchbook")
+	preset, err := LabelPresets("standard")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestInitLabelsCreatesMissingAndSkipsExisting(t *testing.T) {
 		Server: server.URL,
 		Owner:  "owner",
 		Repo:   "repo",
-		Preset: "watchbook",
+		Preset: "standard",
 	})
 	if err != nil {
 		t.Fatalf("InitLabels: %v", err)
@@ -78,7 +78,7 @@ func TestInitLabelsDryRunDoesNotCreate(t *testing.T) {
 		Server: server.URL,
 		Owner:  "owner",
 		Repo:   "repo",
-		Preset: "watchbook",
+		Preset: "standard",
 		DryRun: true,
 	})
 	if err != nil {

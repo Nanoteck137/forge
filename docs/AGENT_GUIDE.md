@@ -193,8 +193,8 @@ should work, or define a different structure for the project.
 Create the standard preset or define labels explicitly:
 
 ```sh
-forge label init --preset watchbook --dry-run   # preview
-forge label init --preset watchbook             # create missing labels
+forge label init --preset standard --dry-run   # preview
+forge label init --preset standard             # create missing labels
 
 forge label create \
   --name "type/feature" --color "#1f883d" \
@@ -616,8 +616,8 @@ forge label delete area/backend --yes --json
 Create the standard label set:
 
 ```sh
-forge label init --preset watchbook --dry-run
-forge label init --preset watchbook
+forge label init --preset standard --dry-run
+forge label init --preset standard
 ```
 
 Milestones:
@@ -692,7 +692,7 @@ Non-interactive rules:
 | Export markdown | `forge issue export <ref> -o docs/FEATURE.md` |
 | Import markdown | `forge issue import docs/FEATURE.md --update --json` |
 | List labels | `forge label list --json` |
-| Create label set | `forge label init --preset watchbook` |
+| Create label set | `forge label init --preset standard` |
 | List milestones | `forge milestone list --state open --json` |
 | Create milestone | `forge milestone create --title 0.1.0 --due-date 2026-12-31` |
 | Add dependency | `forge issue dependency add <ref> <dep-ref>` |

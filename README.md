@@ -61,7 +61,7 @@ A CLI tool for interacting with Forgejo instances from the terminal.
 - [x] `forge label create` - Create a new label
 - [x] `forge label edit <name>` - Edit a label
 - [x] `forge label delete <name>` - Delete a label
-- [x] `forge label init --preset watchbook` - Create the standard label set
+- [x] `forge label init --preset standard` - Create the standard label set
 
 ### Milestones
 - [x] `forge milestone list` - List milestones

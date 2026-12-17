@@ -125,7 +125,7 @@ type InitLabelsResult struct {
 func InitLabels(input InitLabelsInput) (*InitLabelsResult, error) {
 	preset := input.Preset
 	if preset == "" {
-		preset = "watchbook"
+		preset = "standard"
 	}
 
 	labels, err := LabelPresets(preset)
@@ -181,14 +181,14 @@ func InitLabels(input InitLabelsInput) (*InitLabelsResult, error) {
 
 func LabelPresets(name string) ([]LabelPreset, error) {
 	switch name {
-	case "watchbook":
-		return watchbookLabelPreset, nil
+	case "standard":
+		return standardLabelPreset, nil
 	default:
 		return nil, fmt.Errorf("unknown label preset: %q", name)
 	}
 }
 
-var watchbookLabelPreset = []LabelPreset{
+var standardLabelPreset = []LabelPreset{
 	{Name: "type/feature", Color: "1f883d", Description: "New capability"},
 	{Name: "type/bug", Color: "d73a4a", Description: "Defect or regression"},
 	{Name: "type/design", Color: "6f42c1", Description: "Design or research work"},

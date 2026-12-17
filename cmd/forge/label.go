@@ -306,7 +306,7 @@ func init() {
 	labelDeleteCmd.Flags().BoolVarP(&labelDeleteYes, "yes", "y", false, "Skip confirmation")
 	labelDeleteCmd.Flags().Bool("dry-run", false, "Show the delete request without applying it")
 
-	labelInitCmd.Flags().StringVar(&labelPreset, "preset", "watchbook", "Label preset")
+	labelInitCmd.Flags().StringVar(&labelPreset, "preset", "standard", "Label preset (standard)")
 	labelInitCmd.Flags().BoolVar(&labelDryRun, "dry-run", false, "Show what would be created")
 
 	labelCmd.AddCommand(labelListCmd)

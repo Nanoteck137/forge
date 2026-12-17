@@ -48,7 +48,7 @@ Phase 2 is implemented:
 - [x] Full list filters, pagination with `--all`, and PR exclusion
 - [x] `assign`, `unassign`, `dependency`, `pin`, `unpin`, `subscribe`, and
   `unsubscribe`
-- [x] `label init --preset watchbook`
+- [x] `label init --preset standard`
 - [x] Aligned issue tables and repository-aware cross-repo output
 
 Phase 3 is implemented:
@@ -373,7 +373,7 @@ forge label list
 forge label create
 forge label edit NAME
 forge label delete NAME
-forge label init --preset watchbook
+forge label init --preset standard
 
 forge milestone list
 forge milestone create
@@ -652,7 +652,7 @@ it already does, and should avoid resolving labels twice per operation.
 - Add full list filters, cross-repo search, pagination, and PR exclusion.
 - Add `assign`, `unassign`, `dependency`, `pin`, and `subscribe`.
 - Improve human table output.
-- Add `label init --preset watchbook`.
+- Add `label init --preset standard`.
 
 ### Phase 3: Agent workflow
 
@@ -708,7 +708,7 @@ docs/
 
 ## Label taxonomy
 
-Suggested preset for watchbook:
+Suggested standard preset:
 
 ```text
 type/feature      type/bug        type/design
@@ -735,7 +735,7 @@ managed by `forge issue claim` and `release`.
 
 Hybrid migration:
 
-1. Create labels with `forge label init --preset watchbook`.
+1. Create labels with `forge label init --preset standard`.
 2. Create milestones for active releases.
 3. Create one pinned roadmap issue per release or major theme.
 4. Create one issue per `TODO.md` checklist item.

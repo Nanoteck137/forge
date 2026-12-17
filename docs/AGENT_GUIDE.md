@@ -40,6 +40,30 @@ actionable items into issues and move or link long-form design notes into
 - Exit codes: `0` success, `1` general, `2` usage, `3` auth, `4` not found,
   `5` conflict.
 
+### Safety and git hygiene
+
+- Check `git status` before editing and preserve existing work.
+- Do not commit unrelated files, secrets, tokens, or local config. Never echo
+  credentials in output.
+- Do not push, create tags, release, or deploy unless explicitly asked.
+- Treat data deletion, destructive migrations, and history rewrites as
+  explicit-permission actions.
+
+### Commits
+
+- Prefer small, focused commits with clear messages.
+- Do not amend or rewrite shared history unless asked.
+
+### Definition of done
+
+Before closing an issue:
+
+- Run the relevant tests, checks, and formatters.
+- Update design docs and user-facing docs when behavior changes.
+- Commit the work and close the issue with the commit reference and a short
+  verification summary.
+- Comment progress on long-running work rather than leaving the issue silent.
+
 ### Find and read work
 
 ```sh
@@ -72,6 +96,8 @@ when intentionally taking over. `claim` and `release` accept `--comment` /
 `--body-file`. `--dry-run` previews these mutations.
 
 ### Create and edit
+
+Search existing issues before creating a new one.
 
 ```sh
 forge issue create \
@@ -139,25 +165,65 @@ recipes with `just --list`.
 - Check work with `just test`, `just web-check`, `just web-build`, and
   `go build ./...`, `go vet ./...`, `go test ./...`. `go test ./...` covers all
   packages, including those outside `just test`.
-- Never run `nix build` or `just test-build`.
-- Treat `just clean` as destructive to local state (`work/`, `tmp/`,
-  `result/`). Use `config.example.toml` as the config reference; never commit
+- Never run `nix build`, `just test-build`, or `just clean`; `just clean` is
+  destructive to local state (`work/`, `tmp/`, `result/`).
+- Use `config.example.toml` as the config reference; never commit
   `config.toml` or secrets.
+- Version bumps use `versionctl` and are user-only. Do not run `versionctl`,
+  edit the `version` file, or create release tags unless explicitly asked.
 
 ### Labels, milestones, and dependencies
 
+Labels are project-defined. A common structure uses slash-scoped prefixes so
+labels stay grouped and easy to filter:
+
+| Prefix | Purpose | Examples |
+| --- | --- | --- |
+| `type/` | Kind of work | `type/feature`, `type/bug`, `type/design`, `type/chore` |
+| `area/` | Codebase or product area | `area/backend`, `area/frontend`, `area/ui`, `area/metadata` |
+| `priority/` | Urgency or ordering | `priority/critical`, `priority/high`, `priority/normal`, `priority/low` |
+| `status/` | Workflow state | `status/blocked`, `status/needs-decision`, `status/in-progress`, `status/review` |
+| `agent/` | Agent coordination | `agent/ready`, `agent/claimed`, `agent/needs-human` |
+
+`forge issue next` defaults to `agent/ready` and skips `status/blocked` and
+`agent/needs-human`; `claim` / `release` use `agent/claimed` and
+`status/in-progress` when present. Keep those names if built-in automation
+should work, or define a different structure for the project.
+
+Create the standard preset or define labels explicitly:
+
 ```sh
-forge label init --preset watchbook        # idempotent standard label set
-forge label list --json
+forge label init --preset watchbook --dry-run   # preview
+forge label init --preset watchbook             # create missing labels
+
+forge label create \
+  --name "type/feature" --color "#1f883d" \
+  --description "New capability" --json
+forge label create \
+  --name "type/bug" --color "#d73a4a" \
+  --description "Defect or regression" --json
+forge label create \
+  --name "area/backend" --color "#0e8a16" \
+  --description "Backend service or API" --json
+forge label create \
+  --name "priority/high" --color "#d93f0b" \
+  --description "Important, do soon" --json
+```
+
+Edit or remove labels with `forge label edit <name>` and
+`forge label delete <name> --yes`; list them with `forge label list --json`.
+Apply labels with `--label` on create or `--add-label` / `--remove-label` /
+`--set-label` on edit.
+
+```sh
 forge milestone list --state all --json
 forge milestone create --title "0.1.0" --due-date 2026-12-31
 forge issue dependency add <ref> <dep-ref> # <ref> depends on <dep-ref>
 forge issue dependency list <ref>
 ```
 
-Labels convey type, area, priority, status, and agent readiness; milestones
-group releases; dependencies encode ordering. Delete commands need `--yes` in
-non-interactive use.
+Milestones group releases; dependencies encode ordering. Delete commands need
+`--yes` in non-interactive use.
 <!-- forge-agent-guide:end -->
 
 ## Full reference

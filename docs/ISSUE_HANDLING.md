@@ -22,6 +22,10 @@ This document describes the target command surface, the agent contract, and a
 phased implementation plan. Flag names and command names are proposals until
 implemented.
 
+For the standalone agent-facing guide (including a copy-paste section for
+`AGENT.md` and the hybrid issues-plus-docs workflow), see
+`docs/AGENT_GUIDE.md`.
+
 ## Implementation status
 
 Phase 1 is implemented:

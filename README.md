@@ -2,6 +2,11 @@
 
 A CLI tool for interacting with Forgejo instances from the terminal.
 
+## Documentation
+
+- [Agent guide](docs/AGENT_GUIDE.md) - Standalone guide for AI agents, including a copy-paste section for `AGENT.md` and the hybrid issues-plus-docs workflow
+- [Issue handling design and plan](docs/ISSUE_HANDLING.md) - Design and implementation plan for the issue commands and agent workflow
+
 ## Features
 
 ### Authentication
